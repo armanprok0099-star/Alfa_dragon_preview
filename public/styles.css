@@ -1299,3 +1299,41 @@ h1 em{color:var(--champagne)}
  .record-profile-chip b{font-size:9px}
 }
 @media(max-width:360px){.record-profile-grid{grid-template-columns:1fr}}
+
+
+/* Deterministic selected-module orbit: explicit geometry wins over legacy animation rules. */
+.orbit-root-grid.orbit-child-level.orbit-selected-module-view{
+  display:block!important;position:relative!important;isolation:isolate;
+  width:min(100%,560px)!important;height:min(78dvh,620px)!important;
+  min-height:480px!important;max-height:620px!important;
+  margin:8px auto 22px!important;padding:0!important;overflow:visible!important;
+}
+.orbit-root-grid.orbit-child-level.orbit-selected-module-view .orbit-center-node{
+  position:absolute!important;left:50%!important;top:50%!important;
+  transform:translate(-50%,-50%)!important;opacity:1!important;
+  animation:none!important;z-index:5!important;
+}
+.orbit-root-grid.orbit-child-level.orbit-selected-module-view .root-context-satellite{
+  position:absolute!important;transform:translate(-50%,-50%) scale(.72)!important;
+  animation:none!important;opacity:.24!important;z-index:1!important;
+}
+.orbit-root-grid.orbit-child-level.orbit-selected-module-view .child-orbit{
+  position:absolute!important;transform:translate(-50%,-50%)!important;
+  opacity:1!important;animation:none!important;z-index:3!important;
+  visibility:visible!important;pointer-events:auto!important;
+}
+.orbit-root-grid.orbit-child-level.orbit-selected-module-view .child-orbit .orbit-title{
+  display:block!important;visibility:visible!important;
+}
+@media(max-width:600px){
+  .orbit-root-grid.orbit-child-level.orbit-selected-module-view{
+    width:100%!important;height:min(78dvh,620px)!important;
+    min-height:500px!important;max-height:620px!important;
+  }
+  .orbit-root-grid.orbit-child-level.orbit-selected-module-view .orbit-center-node{
+    width:100px!important;height:100px!important;
+  }
+  .orbit-root-grid.orbit-child-level.orbit-selected-module-view .root-context-satellite{
+    width:50px!important;height:50px!important;
+  }
+}
