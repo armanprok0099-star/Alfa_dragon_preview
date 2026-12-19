@@ -1,4 +1,4 @@
-const CACHE = "alfa-dragon-shell-v25";
+const CACHE = "alfa-dragon-shell-v26";
 const SHELL = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.webmanifest", "./icon.svg"];
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));
