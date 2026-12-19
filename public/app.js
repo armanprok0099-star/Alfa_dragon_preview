@@ -20,7 +20,7 @@ function safeText(value) { return typeof value === "string" ? value : ""; }
 
 function isDateField(key) {
   const k=String(key).toLowerCase();
-  return k==="date" || k.endsWith("_date") || k.endsWith("_at") || k.endsWith("_on") || k==="deadline" || k==="valid_until";
+  return k==="date" || k.endsWith("_date") || k.endsWith("_at") || k.endsWith("_on") || k.endsWith("_until") || k.endsWith("_deadline") || k==="deadline";
 }
 function formatPersianDate(value, includeTime=null) {
   if(value===null || value===undefined || value==="") return "—";
@@ -36,7 +36,7 @@ function formatPersianDate(value, includeTime=null) {
 function formatFieldForUi(key,value) {
   if(value===null || value===undefined) return "—";
   if(isDateField(key) && (typeof value==="string" || typeof value==="number")) return formatPersianDate(value);
-  return typeof value==="object" ? JSON.stringify(value) : String(value);
+  return typeof value==="object" ? JSON.stringify(formatNestedDateValues(value)) : String(value);
 }
 function isoToJalaliInput(iso) {
   if(!/^\d{4}-\d{2}-\d{2}$/.test(String(iso||""))) return "";
@@ -44,7 +44,7 @@ function isoToJalaliInput(iso) {
   if(Number.isNaN(d.getTime())) return "";
   const parts=new Intl.DateTimeFormat("en-US-u-ca-persian-nu-latn",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(d);
   const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));
-  return String(p.year).padStart(4,"0")+"/"+String(p.month).padStart(2,"0")+"/"+String(p.day).padStart(2,"0");
+  return (String(p.year).padStart(4,"0")+"/"+String(p.month).padStart(2,"0")+"/"+String(p.day).padStart(2,"0")).replace(/\d/g,d=>"۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
 }
 function jalaliInputToIso(value) {
   const normalized=String(value||"").replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).trim();
@@ -64,6 +64,67 @@ function jalaliInputToIso(value) {
     }
   }
   return "";
+}
+function isoToJalaliDateTimeInput(value) {
+  if(!value) return "";
+  const d=new Date(value);
+  if(Number.isNaN(d.getTime())) return "";
+  const parts=new Intl.DateTimeFormat("en-US-u-ca-persian-nu-latn",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(d);
+  const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));
+  return (String(p.year).padStart(4,"0")+"/"+String(p.month).padStart(2,"0")+"/"+String(p.day).padStart(2,"0")+" "+p.hour+":"+p.minute).replace(/\d/g,d=>"۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
+}
+function jalaliDateTimeInputToIso(value) {
+  const normalized=String(value||"").replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).trim();
+  const match=normalized.match(/^(\d{4})[\/.-](\d{1,2})[\/.-](\d{1,2})[ T](\d{1,2}):(\d{2})$/);
+  if(!match) throw new Error("تاریخ و ساعت شمسی نامعتبر است؛ قالب: سال/ماه/روز ساعت:دقیقه");
+  const isoDate=jalaliInputToIso(match[1]+"/"+match[2]+"/"+match[3]);
+  const hour=Number(match[4]),minute=Number(match[5]);
+  if(!isoDate||hour>23||minute>59) throw new Error("تاریخ یا ساعت شمسی معتبر نیست.");
+  const [year,month,day]=isoDate.split("-").map(Number);
+  return new Date(Date.UTC(year,month-1,day,hour-3,minute-30)).toISOString();
+}
+function createJalaliDateInput(type, initialValue="") {
+  const input=make("input","");
+  input.type="text";
+  input.inputMode="numeric";
+  input.autocomplete="off";
+  input.dataset.dateKind=type;
+  input.placeholder=type==="datetime-local"?"۱۴۰۵/۰۹/۲۸ ۱۴:۳۰":"۱۴۰۵/۰۹/۲۸";
+  input.setAttribute("aria-label",type==="datetime-local"?"تاریخ و ساعت شمسی به وقت تهران":"تاریخ شمسی");
+  input.value=type==="datetime-local"?isoToJalaliDateTimeInput(initialValue):isoToJalaliInput(String(initialValue||"").slice(0,10));
+  input.addEventListener("input",()=>input.setCustomValidity(""));
+  input.addEventListener("change",()=>{
+    if(!input.value.trim()){input.setCustomValidity("");return;}
+    try{parseJalaliDateInput(input,type);input.setCustomValidity("");}
+    catch(error){input.setCustomValidity(error.message);}
+  });
+  return input;
+}
+function formatRecordPreview(record,fields) {
+  const view={...record};
+  for(const [key,meta] of Object.entries(fields||{})){
+    if((meta.type==="date"||meta.type==="datetime-local")&&view[key]) view[key]=formatPersianDate(view[key],meta.type==="datetime-local");
+  }
+  return view;
+}
+function formatNestedDateValues(value) {
+  if(Array.isArray(value)) return value.map(formatNestedDateValues);
+  if(value&&typeof value==="object") return Object.fromEntries(Object.entries(value).map(([key,item])=>[key,isDateField(key)&&(typeof item==="string"||typeof item==="number")?formatPersianDate(item):formatNestedDateValues(item)]));
+  return value;
+}
+function parseJalaliDateInput(input,type) {
+  const value=String(input.value||"").trim();
+  if(!value) return "";
+  if(type==="datetime-local") return jalaliDateTimeInputToIso(value);
+  const iso=jalaliInputToIso(value);
+  if(!iso) throw new Error("تاریخ شمسی معتبر نیست؛ قالب: سال/ماه/روز");
+  return iso;
+}
+function tehranDateTimeAfterDays(days) {
+  const p=tehranParts();
+  const d=new Date(Date.UTC(Number(p.year),Number(p.month)-1,Number(p.day)+Number(days),Number(p.hour),Number(p.minute)));
+  const isoLocal=d.toISOString().slice(0,10)+"T"+String(d.getUTCHours()).padStart(2,"0")+":"+String(d.getUTCMinutes()).padStart(2,"0")+":00+03:30";
+  return isoToJalaliDateTimeInput(isoLocal);
 }
 function make(tag, className, text) {
   const el = document.createElement(tag);
@@ -450,11 +511,12 @@ function createOperationalEditor(card,module,tableName,row,allResults){
       const choices=type==="select"?(opts||[]):(rows[opts]||[]).map(r=>[r.id,r[display]||r.name||r.title||r.id]);
       choices.forEach(([v,l])=>input.append(new Option(l,v)));
     }else if(type==="textarea"||type==="json"){input=make("textarea","");input.rows=type==="json"?4:2;}
+    else if(type==="date"||type==="datetime-local"){input=createJalaliDateInput(type,row[key]||"");}
     else{input=make("input","");input.type=type==="array"?"text":type;}
     input.name=key;input.required=!!required;
     const v=row[key];
     if(type==="checkbox")input.checked=!!v;
-    else if(v!==null&&v!==undefined)input.value=type==="array"&&Array.isArray(v)?v.join(", "):type==="json"?JSON.stringify(v):type==="datetime-local"?tehranDateTimeFromIso(v):String(v);
+    else if(v!==null&&v!==undefined&&type!=="date"&&type!=="datetime-local")input.value=type==="array"&&Array.isArray(v)?v.join(", "):type==="json"?JSON.stringify(v):String(v);
     wrap.append(input);form.append(wrap);fields[key]={input,type};
   });
   const msg=make("p","message",""),preview=make("pre","operational-preview hidden","");
@@ -469,10 +531,10 @@ function createOperationalEditor(card,module,tableName,row,allResults){
       if(type==="number"){v=Number(v);if(!Number.isFinite(v)||v<0){msg.textContent="عدد نامعتبر: "+key;return;}}
       if(type==="array")v=v.split(",").map(x=>x.trim()).filter(Boolean);
       if(type==="json")v=JSON.parse(v);
-      if(type==="datetime-local")v=tehranInputToIso(v);
+      if(type==="date"||type==="datetime-local")v=parseJalaliDateInput(input,type);
       record[key]=v;
     }}catch(err){msg.textContent="مقدار نامعتبر: "+err.message;return;}
-    pending=record;preview.textContent=JSON.stringify(record,null,2);preview.classList.remove("hidden");confirm.disabled=false;msg.textContent="پیش‌نمایش آماده است.";
+    pending=record;preview.textContent=JSON.stringify(formatRecordPreview(record,fields),null,2);preview.classList.remove("hidden");confirm.disabled=false;msg.textContent="پیش‌نمایش آماده است.";
   });
   confirm.addEventListener("click",async()=>{
     if(!pending)return;confirm.disabled=true;review.disabled=true;msg.textContent="در حال ذخیره و بازخوانی…";
@@ -559,6 +621,8 @@ function addField(parent, labelText, name, type = "text", required = false, opti
   } else if (type === "textarea") {
     input = document.createElement("textarea");
     input.rows = 3;
+  } else if(type==="date" || type==="datetime-local") {
+    input=createJalaliDateInput(type);
   } else {
     input = document.createElement("input");
     input.type = type;
@@ -921,16 +985,12 @@ function createCrmWorkspace(content, module, results) {
       noCooperationDelay.classList.toggle("hidden",!inactive);
       if(inactive&&!noCooperationDelay.value) noCooperationDelay.value="30";
       if(inactive&&!followupDate.value){
-        const d=new Date();d.setDate(d.getDate()+Number(noCooperationDelay.value||30));
-        const local=new Date(d.getTime()-d.getTimezoneOffset()*60000);
-        followupDate.value=local.toISOString().slice(0,16);
+        followupDate.value=tehranDateTimeAfterDays(Number(noCooperationDelay.value||30));
       }
     });
     noCooperationDelay.addEventListener("change",()=>{
       if(cooperation.value!=="unsuccessful")return;
-      const d=new Date();d.setDate(d.getDate()+Number(noCooperationDelay.value||30));
-      const local=new Date(d.getTime()-d.getTimezoneOffset()*60000);
-      followupDate.value=local.toISOString().slice(0,16);
+      followupDate.value=tehranDateTimeAfterDays(Number(noCooperationDelay.value||30));
     });
     const followupDate = addField(reportBox, "تاریخ و ساعت پیگیری", "followup_" + i, "datetime-local");
     const followupDetails = addField(reportBox, "اقدام بعدی / جزئیات پیگیری", "followup_details_" + i, "textarea");
@@ -1015,10 +1075,10 @@ function createCrmWorkspace(content, module, results) {
         cooperation_status_note:r.cooperation.value==="unsuccessful" ? "عدم همکاری؛ پیگیری مجدد پس از "+(r.noCooperationDelay.value||30)+" روز" : null,
         cafe_grade:r.cafeGrade.value||null,
         no_cooperation_followup_days:r.cooperation.value==="unsuccessful" ? Number(r.noCooperationDelay.value||30) : null,
-        follow_up_at:r.followupDate.value ? new Date(r.followupDate.value).toISOString() : null
+        follow_up_at:r.followupDate.value ? tehranInputToIso(r.followupDate.value) : null
       },
       followup:r.followupDate.value ? {
-        due_at:new Date(r.followupDate.value).toISOString(),
+        due_at:tehranInputToIso(r.followupDate.value),
         title:"پیگیری " + r.name.value.trim(),
         details:r.followupDetails.value.trim()
       } : null
@@ -1246,11 +1306,7 @@ function tehranParts(value=new Date()){
 function tehranDateValue(){const p=tehranParts();return p.year+"-"+p.month+"-"+p.day;}
 function tehranDateTimeValue(){const p=tehranParts();return p.year+"-"+p.month+"-"+p.day+"T"+p.hour+":"+p.minute;}
 function tehranDateTimeFromIso(value){if(!value)return "";const p=tehranParts(new Date(value));return p.year+"-"+p.month+"-"+p.day+"T"+p.hour+":"+p.minute;}
-function tehranInputToIso(value){
-  const m=String(value||"").match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
-  if(!m)throw new Error("تاریخ و ساعت نامعتبر است.");
-  return new Date(Date.UTC(Number(m[1]),Number(m[2])-1,Number(m[3]),Number(m[4])-3,Number(m[5])-30)).toISOString();
-}
+function tehranInputToIso(value){return jalaliDateTimeInputToIso(value);}
 
 const OPERATIONAL_FORMS = {
   products:{title:"ویرایش مشخصات محصول",fields:[
@@ -1456,11 +1512,12 @@ function createOperationalWorkspace(content,module,workflow,results){
       let choices=type==="select"?(opts||[]):(rows[opts]||[]).map(r=>[r.id,r[display]||r.name||r.title||r.id]);
       choices.forEach(([v,l])=>input.append(new Option(l,v)));
     }else if(type==="textarea"||type==="json"){input=make("textarea","");input.rows=type==="json"?4:2;}
-    else{input=make("input","");input.type=type==="array"?"text":type;}
+    else if(type==="date"||type==="datetime-local"){
+      const initial=type==="date"?tehranDateValue():new Date().toISOString();
+      input=createJalaliDateInput(type,initial);
+    }else{input=make("input","");input.type=type==="array"?"text":type;}
     input.name=key;input.required=!!required;
     if(type==="number"){input.step="any";input.min="0";}
-    if(type==="date" && !input.value) input.value=tehranDateValue();
-    if(type==="datetime-local" && !input.value) input.value=tehranDateTimeValue();
     if(type==="checkbox") input.checked=false;
     if(type==="json") input.value="[]";
     wrap.append(input);form.append(wrap);fields[key]={input,type};
@@ -1497,7 +1554,7 @@ function createOperationalWorkspace(content,module,workflow,results){
         if(type==="number"){v=Number(v);if(!Number.isFinite(v)||v<0){message.textContent="مقدار عددی نامعتبر است: "+key;return;}}
         if(type==="array") v=v.split(",").map(x=>x.trim()).filter(Boolean);
         if(type==="json"){v=JSON.parse(v);if(!Array.isArray(v)&&typeof v!=="object")throw new Error("ساختار JSON نامعتبر است.");}
-        if(type==="datetime-local") v=tehranInputToIso(v);
+        if(type==="date"||type==="datetime-local") v=parseJalaliDateInput(input,type);
         record[key]=v;
       }
     }catch(err){message.textContent="خطا در اعتبارسنجی: "+err.message;return;}
@@ -1510,7 +1567,7 @@ function createOperationalWorkspace(content,module,workflow,results){
     if(table==="alfa_suppliers" && (!Array.isArray(record.product_categories)||!record.product_categories.length)){message.textContent="حداقل یک دسته محصول وارد کن.";return;}
     if(table==="alfa_opportunities" && record.probability_percent!==undefined && record.probability_percent>100){message.textContent="احتمال موفقیت حداکثر ۱۰۰ است.";return;}
     pending=record;
-    preview.textContent=JSON.stringify(record,null,2);
+    preview.textContent=JSON.stringify(formatRecordPreview(record,fields),null,2);
     preview.classList.remove("hidden");confirm.disabled=false;
     message.textContent="پیش‌نمایش آماده است؛ هنوز چیزی ذخیره نشده است.";
   });
