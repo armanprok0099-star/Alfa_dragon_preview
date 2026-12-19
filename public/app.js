@@ -510,7 +510,7 @@ async function openMissionHub(kind="missions") {
     const isTaj=state.accessProfile==="taj_operator";
     const moduleKey=isTaj?"taj.missions":"smart";
     const tables=isTaj
-      ? ["operational_missions","daily_missions","customer_followups","mission_stops","followup_notifications"]
+      ? ["operational_missions","daily_missions","customer_followups","mission_stops","followup_notifications","notifications"]
       : ["operational_missions","daily_missions","customer_followups","growth_learning_mission_progress","growth_actions","daily_tasks","alfa_followups","notifications"];
     const results=await Promise.all(tables.map(async table=>{
       try{return {table,result:await api({action:"read",module_key:moduleKey,table,limit:100,offset:0})};}
