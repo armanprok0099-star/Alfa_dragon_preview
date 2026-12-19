@@ -461,20 +461,42 @@ function renderModules(module) {
   const children = state.modules.filter(m=>m.parent_key===module.module_key&&m.is_enabled).sort((a,b)=>a.sort_order-b.sort_order);
   if (!children.length) { openModule(module); return; }
   $("module-panel").classList.add("hidden");
-  grid.className = "root-grid orbit-root-grid orbit-level orbit-child-level";
   $("app-view").classList.remove("dashboard-root-view");
   $("module-panel").dataset.moduleKey = module.module_key;
+  grid.className = "root-grid orbit-root-grid orbit-level orbit-child-level orbit-selected-module-view";
   grid.replaceChildren();
+
+  // Keep the four root modules visible as small, blurred satellites while the
+  // selected module remains central. This preserves the user's place in the
+  // dashboard instead of replacing the root navigation with a separate menu.
+  const roots = rootModules();
+  const rootPositions = [{x:13,y:16},{x:87,y:16},{x:87,y:84},{x:13,y:84}];
+  roots.filter(root=>root.module_key!==module.module_key).forEach((root,i)=>{
+    const satellite=makeModuleCircle(root,true);
+    satellite.classList.add("root-context-satellite");
+    satellite.setAttribute("aria-label",root.title+" — بازگشت به ماژول");
+    satellite.addEventListener("click",()=>renderModules(root));
+    grid.append(satellite);
+    const pos=rootPositions[i%rootPositions.length];
+    satellite.style.left=pos.x+"%";
+    satellite.style.top=pos.y+"%";
+  });
+
   const center = makeModuleCircle(module,true);
   center.classList.remove("root-orbit");
   center.classList.add("orbit-center-node");
   center.disabled = true;
   grid.append(center);
-  const positions = orbitCoordinates(children.length);
+
+  const radius = children.length > 7 ? 42 : children.length > 4 ? 39 : 36;
+  const positions = children.map((_,i)=>{
+    const angle=-Math.PI/2+(Math.PI*2*i/children.length);
+    return {x:50+radius*Math.cos(angle),y:50+radius*Math.sin(angle)};
+  });
   children.forEach((child,i)=>{
     const button = makeModuleCircle(child,false);
     button.dataset.moduleKey = child.module_key;
-    if(children.length>4){button.style.width="clamp(76px,16vw,96px)";button.style.height="clamp(76px,16vw,96px)";}
+    if(children.length>4){button.style.width="clamp(72px,12vw,92px)";button.style.height="clamp(72px,12vw,92px)";}
     button.addEventListener("click",()=>{
       const hasChildren = state.modules.some(m=>m.parent_key===child.module_key&&m.is_enabled);
       if (hasChildren) moveSelectedToCenter(button,()=>renderModules(child)); else openModule(child);
