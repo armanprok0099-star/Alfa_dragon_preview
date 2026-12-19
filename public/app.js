@@ -1108,6 +1108,42 @@ async function generateSectionPdf(module,tableName,organizationId,button,message
     button.disabled=false;
   }
 }
+function renderProfileRecordCards(rows, keys, tableName) {
+  const section=make("section","record-profile-grid");
+  section.setAttribute("aria-label","کارت‌های پروفایل "+tableName);
+  rows.slice(0,20).forEach((row,index)=>{
+    const card=make("article","record-profile-card");
+    const avatar=make("div","record-profile-avatar");
+    const identityKey=keys.find(k=>!["id","organization_id","created_at","updated_at","user_id"].includes(k))||keys[0];
+    const identity=String(row[identityKey]??"رکورد "+(index+1));
+    avatar.textContent=identity.trim().slice(0,1)||"•";
+    const main=make("div","record-profile-main");
+    const head=make("div","record-profile-head");
+    head.append(make("b","record-profile-name",identity),make("small","record-profile-index","رکورد "+(index+1)));
+    main.append(head);
+    const meta=make("div","record-profile-meta");
+    keys.filter(k=>k!==identityKey&&!["id","organization_id","created_at","updated_at","user_id"].includes(k)).slice(0,3).forEach(k=>{
+      const item=make("span","record-profile-chip");
+      item.append(make("small","",k),make("b","",formatFieldForUi(k,row[k])));
+      meta.append(item);
+    });
+    main.append(meta);
+    const details=make("details","record-profile-details");
+    const summary=make("summary","","مشاهده جزئیات و سوابق");
+    details.append(summary);
+    const body=make("div","record-profile-fields");
+    keys.forEach(k=>{
+      const field=make("div","record-profile-field");
+      field.append(make("small","",k),make("span","",formatFieldForUi(k,row[k])));
+      body.append(field);
+    });
+    details.append(body);
+    card.append(avatar,main,details);
+    section.append(card);
+  });
+  return section;
+}
+
 function renderReadTable(tableName, result, module=null, workflow=null, allResults=[]) {
   const card = make("section", "data-table-card");
   card.dataset.tableName=tableName;
@@ -1137,6 +1173,9 @@ function renderReadTable(tableName, result, module=null, workflow=null, allResul
     return card;
   }
   const keys = [...new Set(rows.flatMap(row => Object.keys(row)))].slice(0, 8);
+  card.append(renderProfileRecordCards(rows, keys, tableName));
+  const archive=make("details","record-table-archive");
+  archive.append(make("summary","","نمایش جدول کامل و فنی"));
   const wrap = make("div", "table-scroll");
   const table = make("table", "live-table");
   const thead = document.createElement("thead");
@@ -1155,7 +1194,8 @@ function renderReadTable(tableName, result, module=null, workflow=null, allResul
   }
   table.append(thead, tbody);
   wrap.append(table);
-  card.append(wrap);
+  archive.append(wrap);
+  card.append(archive);
   if(module && workflow?.write_policy==="confirm" && workflow.workflow?.operational_contract?.write_tables?.includes(tableName) && tableName!=="visit_reports" && OPERATIONAL_FORMS[tableName]){
     rows.slice(0,20).forEach((row,index)=>{
       const edit=make("button","ghost","ویرایش ردیف "+(index+1));edit.type="button";
