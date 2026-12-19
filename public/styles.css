@@ -923,3 +923,101 @@ body.dialog-open{overflow:hidden}
 .operational-form .form-field input:disabled,.operational-form .form-field select:disabled{opacity:.55;cursor:not-allowed;background:#e8ecef}
 @media(max-width:680px){.alfa-module-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.alfa-module-record-list{grid-template-columns:1fr}.alfa-quote-row{grid-template-columns:1.2fr repeat(6,minmax(78px,1fr))}}
 @media(max-width:390px){.alfa-module-card-grid{grid-template-columns:1fr}.alfa-analytics-bar-row{grid-template-columns:70px minmax(0,1fr) 28px}}
+
+
+/* ALFA DRAGON cinematic page environments — layered, readable, responsive */
+.login-layout{
+  position:relative;isolation:isolate;overflow:hidden;min-height:clamp(620px,78vh,900px);
+  padding:clamp(24px,5vw,58px);border:1px solid rgba(173,190,208,.16);
+  border-radius:24px;background:#07101d;
+}
+.login-layout::before{
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:
+    linear-gradient(90deg,rgba(5,12,24,.82),rgba(5,12,24,.48) 48%,rgba(5,12,24,.72)),
+    linear-gradient(0deg,rgba(5,10,20,.78),transparent 58%),
+    url("https://www.smartcity2030.tech/assets/hero-city-5WHo9LLI.jpg") center 48%/cover no-repeat;
+  transform:scale(1.015);
+}
+.login-layout .intro{max-width:620px}
+.login-layout .login-card{
+  background:linear-gradient(145deg,rgba(12,21,34,.91),rgba(8,14,25,.94));
+  border-color:rgba(127,190,220,.34);backdrop-filter:blur(16px);
+  box-shadow:0 28px 90px rgba(0,0,0,.52);
+}
+.login-layout .card-kicker{color:#8ed6e7}
+.login-layout .eyebrow{color:#9bd9e8}
+.login-layout h1 em{color:#9bd9e8}
+.login-layout .pill-row span{border-color:rgba(145,207,225,.35);color:#d5eff6}
+.login-layout .primary{background:linear-gradient(100deg,#397b91,#a7d6df);color:#07141b}
+.login-layout .login-card input{background:rgba(5,12,23,.88);border-color:#496275}
+.login-layout .footnote{color:#aab9c9}
+
+#app-view.dashboard-root-view{
+  position:relative;isolation:isolate;overflow:hidden;padding:clamp(18px,3vw,34px);
+  border:1px solid rgba(211,194,163,.2);border-radius:24px;
+  background:#101820;
+}
+#app-view.dashboard-root-view::before{
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:
+    linear-gradient(110deg,rgba(7,12,19,.78),rgba(8,15,23,.42) 48%,rgba(7,12,19,.84)),
+    linear-gradient(0deg,rgba(7,12,19,.78),transparent 70%),
+    url("https://internationalinvestment.biz/webp_convert.php?h=547&src=https%3A%2F%2Finternationalinvestment.biz%2Fuploads%2Fposts%2F2026-04%2F186bf7ad-063a-4ff0-9a40-c4a4934ffacd.webp&w=820") center/cover no-repeat;
+  filter:saturate(.82);
+}
+#app-view.dashboard-root-view .orbit-home{background:transparent}
+#app-view.dashboard-root-view .orbit-center{box-shadow:0 0 0 1px rgba(231,214,181,.35),0 18px 55px rgba(0,0,0,.55)}
+#app-view.dashboard-root-view .command-dock,
+#app-view.dashboard-root-view .notice{background:rgba(7,13,22,.78);backdrop-filter:blur(12px)}
+#app-view.dashboard-root-view .welcome-row,
+#app-view.dashboard-root-view .root-grid,
+#app-view.dashboard-root-view .command-dock,
+#app-view.dashboard-root-view .notice{position:relative;z-index:1}
+
+#module-panel{
+  position:relative;isolation:isolate;overflow:hidden;
+  background:rgba(8,13,20,.88);
+}
+#module-panel::before{
+  content:"";position:absolute;inset:0;z-index:-1;opacity:.72;
+  background-position:center;background-size:cover;background-repeat:no-repeat;
+}
+#module-panel[data-module-key^="taj"]::before{
+  background-image:linear-gradient(105deg,rgba(12,12,12,.9),rgba(15,13,11,.68)),url("https://live.staticflickr.com/65535/50894925962_be912e38bf_b.jpg");
+  filter:sepia(.22) contrast(1.08);
+}
+#module-panel[data-module-key^="alfa"]::before{
+  background-image:linear-gradient(105deg,rgba(7,14,22,.92),rgba(9,20,30,.66)),url("https://assets.techrepublic.com/uploads/2026/08/ChatGPT-Image-Aug-13-2026-11_02_19-PM-5-1024x683.png?f=jpeg");
+}
+#module-panel[data-module-key^="growth"]::before{
+  background-image:linear-gradient(105deg,rgba(10,14,22,.9),rgba(12,22,32,.66)),url("https://cfotech.com.au/uploads/story/2025/12/10/modern_glass_office_execs_it_team_ai_analytics_global_city_view.webp");
+}
+#module-panel[data-module-key^="smart"]::before{
+  background-image:linear-gradient(105deg,rgba(5,13,26,.92),rgba(8,20,36,.62)),url("https://www.v-teki.com/_next/image?q=75&url=%2Fimage%2FAI_research.png&w=3840");
+}
+#module-panel[data-module-key^="taj"]{border-color:rgba(193,161,111,.42)}
+#module-panel[data-module-key^="alfa"]{border-color:rgba(116,177,204,.42)}
+#module-panel[data-module-key^="growth"]{border-color:rgba(129,185,158,.42)}
+#module-panel[data-module-key^="smart"]{border-color:rgba(121,160,230,.42)}
+#module-panel .panel-head,#module-panel .module-content{position:relative;z-index:1}
+#module-panel .panel-head{padding:10px 12px 18px}
+#module-panel .module-content{background:rgba(5,10,17,.24);border-radius:16px;padding:clamp(10px,2vw,18px)}
+#module-panel .crm-workspace,#module-panel .operational-workspace{
+  backdrop-filter:blur(12px);box-shadow:0 14px 40px rgba(0,0,0,.24)
+}
+#module-panel .alfa-module-workspace{box-shadow:0 16px 42px rgba(0,0,0,.3)}
+
+@media(max-width:760px){
+  .login-layout{grid-template-columns:1fr;gap:22px;min-height:0;padding:20px;border-radius:18px}
+  .login-layout::before{background-position:58% center}
+  .login-layout .intro{padding:8px 4px 0}
+  .login-layout h1{font-size:clamp(34px,10vw,48px)}
+  #app-view.dashboard-root-view{padding:14px;border-radius:18px}
+  #module-panel{padding:14px;border-radius:16px}
+  #module-panel .module-content{padding:8px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .login-layout::before,#app-view.dashboard-root-view::before{animation:alfaAtmosphere 24s ease-in-out infinite alternate}
+  @keyframes alfaAtmosphere{from{transform:scale(1.015) translate3d(0,0,0)}to{transform:scale(1.07) translate3d(-1%,1%,0)}}
+}
