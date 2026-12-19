@@ -1085,3 +1085,87 @@ body.dialog-open{overflow:hidden}
 .mission-completion-field{display:grid;gap:7px;margin:12px 0;color:#dce6f3;font-size:12px}
 .mission-completion-field select,.mission-completion-field textarea{width:100%;border:1px solid #53677e;border-radius:10px;background:#0a111b;color:#edf3fa;padding:11px;font:inherit;line-height:1.8}
 .mission-completion-dialog .primary{margin-top:12px}
+
+
+/* Unified orbit geometry for desktop web, Android browser and installed PWA. */
+.orbit-root-grid.orbit-level{
+  display:block!important;
+  position:relative;
+  width:100%;
+  min-height:min(78dvh,760px);
+  height:min(78dvh,760px);
+  max-height:760px;
+  padding:0;
+  margin:12px auto 24px;
+  overflow:visible;
+  isolation:isolate;
+}
+.orbit-root-grid.orbit-root-level .orbit-center-label{
+  position:absolute;
+  left:50%;top:50%;
+  z-index:2;
+  transform:translate(-50%,-50%);
+  width:clamp(88px,13vw,112px);
+  height:clamp(88px,13vw,112px);
+  border-radius:50%;
+  display:grid;
+  place-items:center;
+  text-align:center;
+  background:radial-gradient(circle at 32% 25%,#34465f,#101722 72%);
+  border:1px solid #c5a16d88;
+  box-shadow:0 0 42px #9a7a4c33;
+}
+.orbit-root-grid.orbit-root-level .root-orbit{
+  position:absolute;
+  left:var(--orbit-x)!important;
+  top:var(--orbit-y)!important;
+}
+.orbit-root-grid.orbit-child-level .child-orbit{
+  position:absolute;
+  left:var(--orbit-x);
+  top:var(--orbit-y);
+}
+.orbit-selected-module-view .orbit-center-node{
+  left:50%;top:50%;
+  width:clamp(118px,18vw,152px);
+  height:clamp(118px,18vw,152px);
+}
+.orbit-selected-module-view .root-context-satellite{
+  left:var(--orbit-x)!important;
+  top:var(--orbit-y)!important;
+  pointer-events:auto;
+}
+.orbit-selected-module-view .root-context-satellite:disabled{cursor:not-allowed;opacity:.13;filter:blur(1.8px) grayscale(1)}
+.orbit-selected-module-view .child-orbit{z-index:3}
+.orbit-selected-module-view .orbit-nav-back{z-index:10}
+@media(max-width:700px){
+  .orbit-root-grid.orbit-level{
+    min-height:min(76dvh,620px);
+    height:min(76dvh,620px);
+    margin:6px auto 18px;
+  }
+  .orbit-root-grid.orbit-root-level .root-orbit{
+    width:clamp(82px,24vw,108px);
+    height:clamp(82px,24vw,108px);
+    padding:8px;
+    gap:4px;
+  }
+  .orbit-root-grid.orbit-root-level .orbit-title{font-size:clamp(10px,2.7vw,12px)}
+  .orbit-root-grid.orbit-root-level .orbit-code{font-size:7px}
+  .orbit-selected-module-view .orbit-center-node{width:102px;height:102px}
+  .orbit-selected-module-view .root-context-satellite{width:52px;height:52px}
+  .orbit-selected-module-view .root-context-satellite .orbit-title{font-size:7px}
+  .orbit-selected-module-view .root-context-satellite .orbit-art-img{width:16px;height:16px}
+  .orbit-root-grid.orbit-child-level .child-orbit{
+    width:clamp(76px,20vw,104px)!important;
+    height:clamp(76px,20vw,104px)!important;
+    padding:7px;
+  }
+  .orbit-root-grid.orbit-child-level .child-orbit .orbit-title{font-size:clamp(9px,2.4vw,11px)}
+  .orbit-root-grid.orbit-child-level .child-orbit .orbit-art-img{width:26px;height:26px}
+}
+@media(max-width:390px){
+  .orbit-root-grid.orbit-level{min-height:570px;height:570px}
+  .orbit-root-grid.orbit-root-level .root-orbit{width:78px;height:78px}
+  .orbit-root-grid.orbit-root-level .orbit-title{font-size:9px}
+}
