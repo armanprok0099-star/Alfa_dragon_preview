@@ -419,6 +419,42 @@ function moveSelectedToCenter(source,render) {
 }
 
 
+function openMissionCompletion(missionId,title) {
+  const overlay=make("div","mission-hub-overlay");
+  const dialog=make("section","mission-hub-dialog mission-completion-dialog");
+  dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");
+  const head=make("div","mission-hub-head");
+  head.append(make("h2","","ثبت نتیجه مأموریت"),make("button","ghost","بستن"));
+  head.lastChild.type="button";head.lastChild.addEventListener("click",()=>overlay.remove());
+  dialog.append(head,make("p","mission-hub-muted",title||"مأموریت انتخاب‌شده"));
+  const outcomeWrap=make("label","mission-completion-field");outcomeWrap.append(make("span","","نتیجه نهایی"));
+  const outcome=make("select","");outcome.append(new Option("انتخاب نتیجه…",""),new Option("موفق","success"),new Option("ناموفق / نیازمند پیگیری","failure"));outcome.required=true;outcomeWrap.append(outcome);
+  const notesWrap=make("label","mission-completion-field");notesWrap.append(make("span","","توضیح نتیجه و اقدام بعدی"));
+  const notes=make("textarea","");notes.rows=5;notes.placeholder="شرح نتیجه، دستاورد، مانع یا اقدام بعدی را ثبت کن…";notesWrap.append(notes);
+  const preview=make("pre","operational-preview hidden","");
+  const message=make("p","message","");
+  const review=make("button","ghost","پیش‌نمایش نتیجه");review.type="button";
+  const confirm=make("button","primary","تأیید نهایی و ثبت نتیجه");confirm.type="button";confirm.disabled=true;
+  review.addEventListener("click",()=>{
+    if(!outcome.value||notes.value.trim().length<3){message.textContent="نتیجه را انتخاب و توضیح کافی وارد کن.";return;}
+    preview.textContent="مأموریت: "+(title||missionId)+"\nنتیجه: "+(outcome.value==="success"?"موفق":"ناموفق / نیازمند پیگیری")+"\nتوضیح: "+notes.value.trim()+"\n\nپس از تأیید، وضعیت و سابقه ثبت می‌شود.";
+    preview.classList.remove("hidden");confirm.disabled=false;message.textContent="پیش‌نمایش آماده است؛ هنوز تغییری ثبت نشده.";
+  });
+  confirm.addEventListener("click",async()=>{
+    if(confirm.disabled)return;
+    confirm.disabled=true;review.disabled=true;message.textContent="در حال ثبت و بازخوانی نتیجه…";
+    try{
+      const {data,error}=await supabase.rpc("mission_hub_confirm_completion",{p_mission_id:missionId,p_outcome:outcome.value,p_explanation:notes.value.trim(),p_confirm:true});
+      if(error)throw error;
+      if(!data?.id)throw new Error("شناسه نتیجه از پایگاه داده برنگشت.");
+      const verify=await api({action:"read",module_key:state.accessProfile==="taj_operator"?"taj.missions":"smart",table:"operational_missions",filters:{id:missionId},limit:1});
+      if(!verify.rows?.length||verify.rows[0].completion_outcome!==outcome.value)throw new Error("بازخوانی نتیجه ثبت‌شده تأیید نشد.");
+      message.textContent="نتیجه با موفقیت ثبت و بازخوانی شد.";
+      overlay.remove();await openMissionHub("missions");
+    }catch(error){message.textContent="ثبت نتیجه ناموفق بود: "+(error.message||"خطای نامشخص");confirm.disabled=false;review.disabled=false;}
+  });
+  dialog.append(outcomeWrap,notesWrap,review,preview,message,confirm);overlay.append(dialog);document.body.append(overlay);
+}
 function missionHubDateEnd(value) {
   if(!value) return null;
   const raw=String(value);
@@ -432,6 +468,9 @@ function missionHubStatus(row,kind,deadline) {
   if(kind==="customer_followups" && row.status==="completed") return "completed";
   if(kind==="alfa_followups" && row.outcome) return "completed";
   if(row.status==="completed" || row.status==="accepted") return "completed";
+  if(row.status==="cancelled") return "cancelled";
+  if(row.status==="needs_followup") return "needs_followup";
+  if(row.status==="awaiting_review") return "awaiting_review";
   if(deadline && deadline.getTime()<Date.now()) return "overdue";
   return row.status==="in_progress" ? "in_progress" : "planned";
 }
@@ -471,8 +510,8 @@ async function openMissionHub(kind="missions") {
     const isTaj=state.accessProfile==="taj_operator";
     const moduleKey=isTaj?"taj.missions":"smart";
     const tables=isTaj
-      ? ["daily_missions","customer_followups","mission_stops","followup_notifications"]
-      : ["daily_missions","customer_followups","growth_learning_mission_progress","growth_actions","daily_tasks","alfa_followups","notifications"];
+      ? ["operational_missions","daily_missions","customer_followups","mission_stops","followup_notifications"]
+      : ["operational_missions","daily_missions","customer_followups","growth_learning_mission_progress","growth_actions","daily_tasks","alfa_followups","notifications"];
     const results=await Promise.all(tables.map(async table=>{
       try{return {table,result:await api({action:"read",module_key:moduleKey,table,limit:100,offset:0})};}
       catch(error){return {table,error:error.message||"خطای خواندن"};}
@@ -486,6 +525,10 @@ async function openMissionHub(kind="missions") {
       const status=missionHubStatus(row,table,end);
       missions.push({table,module,title:title||"بدون عنوان",description:description||"",end,status,row});
     };
+    getRows("operational_missions").forEach(r=>{
+      const moduleLabel=({taj:"TAJ",alfa:"ALFA",growth:"GROWTH"})[r.source_module]||"نامشخص";
+      push("operational_missions",moduleLabel,r.title,r.description,r.deadline_at,r);
+    });
     getRows("daily_missions").forEach(r=>push("daily_missions","TAJ","مأموریت ویزیت روزانه"+(r.territory_name_snapshot?" — "+r.territory_name_snapshot:""),r.route_notes,r.mission_date,r));
     getRows("customer_followups").forEach(r=>push("customer_followups","TAJ",r.title,r.details,r.due_at,r));
     getRows("growth_learning_mission_progress").forEach(r=>push("growth_learning_mission_progress","GROWTH",r.title,r.expected_result,r.deadline_on,r));
@@ -520,10 +563,19 @@ async function openMissionHub(kind="missions") {
         const cardHead=make("div","mission-hub-card-head");
         cardHead.append(make("strong","",m.title),make("span","mission-hub-module",m.module));
         card.append(cardHead);
+        if(m.table==="operational_missions"){
+          card.dataset.missionId=m.row.id;
+          if(m.row.completion_outcome)card.append(make("p","mission-hub-description", "نتیجه ثبت‌شده: "+(m.row.completion_outcome==="success"?"موفق":"ناموفق")+(m.row.result_text?" • "+m.row.result_text:"")));
+          if(!["completed","cancelled"].includes(m.row.status)){
+            const complete=make("button","ghost mission-hub-complete","ثبت نتیجه مأموریت");
+            complete.type="button";complete.addEventListener("click",()=>openMissionCompletion(m.row.id,m.title));
+            card.append(complete);
+          }
+        }
         if(m.description)card.append(make("p","mission-hub-description",m.description));
         const meta=make("div","mission-hub-meta");
         meta.append(make("span","","موعد: "+formatPersianDate(m.end.toISOString(),true)));
-        const statusLabel=m.status==="completed"?"تکمیل‌شده":m.status==="cancelled"?"لغوشده":m.status==="overdue"?"گذشته از موعد":m.status==="in_progress"?"در حال اجرا":"برنامه‌ریزی‌شده";
+        const statusLabel=m.status==="completed"?"تکمیل‌شده":m.status==="cancelled"?"لغوشده":m.status==="overdue"?"گذشته از موعد":m.status==="in_progress"?"در حال اجرا":m.status==="needs_followup"?"نیازمند پیگیری":m.status==="awaiting_review"?"منتظر بررسی":"برنامه‌ریزی‌شده";
         meta.append(make("span","mission-hub-status "+(m.status==="overdue"?"is-overdue":m.status==="completed"?"is-complete":""),statusLabel));
         card.append(meta);
         const timer=make("div","mission-hub-timer");timer.textContent=missionHubRemaining(m.end);
@@ -1564,6 +1616,13 @@ const OPERATIONAL_FORMS = {
   invoices:{title:"ایجاد پیش‌نویس فاکتور",fields:[
     ["invoice_number","شماره فاکتور","number",true],["cafe_id","مشتری","relation",false,"cafes","name"],["customer_name_snapshot","نام مشتری","text",true],["manager_name_snapshot","نام مدیر","text"],["phone_snapshot","تلفن","tel"],["issue_date","تاریخ صدور","date",true],["delivery_date","تاریخ تحویل","date",true],["status","وضعیت","select",true,[["draft","پیش‌نویس"]]],["currency","واحد پول","text"],["discount","تخفیف","number"],["tax","مالیات","number"],["notes","یادداشت","textarea"]
   ]},
+  operational_missions:{title:"ثبت مأموریت مرکزی",fields:[
+    ["title","عنوان مأموریت","text",true],["description","شرح مأموریت","textarea"],
+    ["allocated_minutes","مدت تخصیص‌یافته (دقیقه)","number",true],
+    ["required_items","موارد موردنیاز","textarea"],["expected_achievements","خروجی مورد انتظار","textarea"],
+    ["status","وضعیت اولیه","select",true,[["planned","برنامه‌ریزی‌شده"],["in_progress","در حال اجرا"]]],
+    ["started_at","زمان شروع","datetime-local"],["deadline_at","مهلت پایان","datetime-local",true]
+  ]},
   invoice_items:{title:"افزودن ردیف به فاکتور",fields:[
     ["invoice_id","فاکتور","relation",true,"invoices","invoice_number"],["product_id","محصول","relation",false,"products","name"],["product_name_snapshot","نام محصول","text",true],["quantity","مقدار","number",true],["unit","واحد","text",true],["unit_price","قیمت واحد","number",true],["sort_order","ترتیب","number"]
   ]}
@@ -1734,6 +1793,13 @@ function createOperationalWorkspace(content,module,workflow,results){
     if(table==="mission_stops" && (!Number.isInteger(record.stop_number)||record.stop_number<1||record.stop_number>20)){message.textContent="شماره توقف باید عدد صحیح بین ۱ تا ۲۰ باشد.";return;}
     if(table==="invoice_items" && record.quantity<=0){message.textContent="مقدار ردیف فاکتور باید بیشتر از صفر باشد.";return;}
     if(table==="invoices" && (!Number.isInteger(record.invoice_number)||record.invoice_number<=0)){message.textContent="شماره فاکتور باید عدد صحیح مثبت باشد.";return;}
+    if(table==="operational_missions"){
+      record.source_module=String(module.module_key||"").split(".")[0];
+      record.source_submodule=module.module_key;
+      if(!["taj","alfa","growth"].includes(record.source_module)){message.textContent="این ماژول مجاز به ایجاد مأموریت نیست.";return;}
+      if(!Number.isInteger(record.allocated_minutes)||record.allocated_minutes<=0){message.textContent="مدت تخصیص‌یافته باید عدد صحیح مثبت باشد.";return;}
+      if(!record.deadline_at){message.textContent="مهلت پایان مأموریت الزامی است.";return;}
+    }
     if(table==="growth_days" && record.daily_progress_percent!==undefined && record.daily_progress_percent>100){message.textContent="درصد پیشرفت حداکثر ۱۰۰ است.";return;}
     if(table==="alfa_suppliers" && (!Array.isArray(record.product_categories)||!record.product_categories.length)){message.textContent="حداقل یک دسته محصول وارد کن.";return;}
     if(table==="alfa_opportunities" && record.probability_percent!==undefined && record.probability_percent>100){message.textContent="احتمال موفقیت حداکثر ۱۰۰ است.";return;}
