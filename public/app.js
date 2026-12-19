@@ -1259,9 +1259,9 @@ function createProductsWorkspace(content, module, results) {
     const pfield=(key,label,type="text",opts=null,required=false)=>{
       const w=make("label","form-field");w.append(make("span","",label));let el;
       if(opts){el=make("select","");el.append(new Option("انتخاب…",""));opts.forEach(([v,l])=>el.append(new Option(l,v)));}
+      else if(type==="date"||type==="datetime-local"){el=createJalaliDateInput(type,type==="date"?tehranDateValue():new Date().toISOString());}
       else{el=make("input","");el.type=type;}
       el.name=key;el.required=required;if(type==="number"){el.min="0";el.step="any";}
-      if(type==="date")el.value=tehranDateValue();
       w.append(el);pf.append(w);pfv[key]=el;
     };
     pfield("product_id","محصول","text",products.map(x=>[x.id,x.name]),true);
@@ -1277,11 +1277,11 @@ function createProductsWorkspace(content, module, results) {
     pf.append(pr,pm,pp,pc);let pricePending=null;
     pf.addEventListener("submit",e=>{
       e.preventDefault();
-      const record={organization_id:orgId,product_id:pfv.product_id.value,price_label:pfv.price_label.value.trim(),unit:pfv.unit.value,currency:pfv.currency.value,price:Number(pfv.price.value),effective_from:pfv.effective_from.value,is_current:true,notes:pfv.notes.value.trim()||null};
+      const record={organization_id:orgId,product_id:pfv.product_id.value,price_label:pfv.price_label.value.trim(),unit:pfv.unit.value,currency:pfv.currency.value,price:Number(pfv.price.value),effective_from:parseJalaliDateInput(pfv.effective_from,"date"),is_current:true,notes:pfv.notes.value.trim()||null};
       if(!record.product_id||!record.price_label||!record.unit||!record.currency||!pfv.price.value||!record.effective_from||!Number.isFinite(record.price)||record.price<0){pm.textContent="همه فیلدهای الزامی را با مقدار معتبر تکمیل کن.";return;}
       const duplicate=priceRows.some(x=>x.product_id===record.product_id&&x.price_label===record.price_label&&x.unit===record.unit&&(x.currency||"")===record.currency&&x.is_current);
       if(duplicate){pm.textContent="برای این ترکیب محصول/عنوان/واحد/ارز قیمت جاری وجود دارد. تغییر قیمت جاری فعلاً برای حفظ تاریخچه غیرفعال است.";return;}
-      pricePending=record;pp.textContent=JSON.stringify(record,null,2);pp.classList.remove("hidden");pc.disabled=false;pm.textContent="پیش‌نمایش آماده است؛ هنوز ذخیره نشده است.";
+      pricePending=record;pp.textContent=JSON.stringify({...record,effective_from:formatPersianDate(record.effective_from,false)},null,2);pp.classList.remove("hidden");pc.disabled=false;pm.textContent="پیش‌نمایش آماده است؛ هنوز ذخیره نشده است.";
     });
     pc.addEventListener("click",async()=>{
       if(!pricePending)return;pc.disabled=true;pr.disabled=true;pm.textContent="در حال ثبت و بازخوانی قیمت…";
