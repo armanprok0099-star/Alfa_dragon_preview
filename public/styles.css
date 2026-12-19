@@ -1079,3 +1079,9 @@ body.dialog-open{overflow:hidden}
  .mission-hub-head h2{font-size:19px}
  .mission-hub-list{grid-template-columns:1fr}
 }
+
+.mission-hub-complete{margin-top:10px;border-color:#7898c2;color:#d9e8fb}
+.mission-completion-dialog{width:min(620px,100%)}
+.mission-completion-field{display:grid;gap:7px;margin:12px 0;color:#dce6f3;font-size:12px}
+.mission-completion-field select,.mission-completion-field textarea{width:100%;border:1px solid #53677e;border-radius:10px;background:#0a111b;color:#edf3fa;padding:11px;font:inherit;line-height:1.8}
+.mission-completion-dialog .primary{margin-top:12px}
