@@ -478,8 +478,8 @@ function renderModules(module) {
     satellite.addEventListener("click",()=>renderModules(root));
     grid.append(satellite);
     const pos=rootPositions[i%rootPositions.length];
-    satellite.style.left=pos.x+"%";
-    satellite.style.top=pos.y+"%";
+    satellite.style.setProperty("--orbit-x",pos.x+"%");
+    satellite.style.setProperty("--orbit-y",pos.y+"%");
   });
 
   const center = makeModuleCircle(module,true);
