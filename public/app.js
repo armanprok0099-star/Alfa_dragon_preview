@@ -86,7 +86,7 @@ function jalaliDateTimeInputToIso(value) {
 function createJalaliDateInput(type, initialValue="") {
   const input=make("input","");
   input.type="text";
-  input.inputMode="numeric";
+  input.inputMode="text";
   input.autocomplete="off";
   input.dataset.dateKind=type;
   input.placeholder=type==="datetime-local"?"۱۴۰۵/۰۹/۲۸ ۱۴:۳۰":"۱۴۰۵/۰۹/۲۸";
