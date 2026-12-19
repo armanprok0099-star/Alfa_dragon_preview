@@ -1207,7 +1207,7 @@ const OPERATIONAL_FORMS = {
   ]},
   alfa_accounts: {title:"پرونده سازمان",fields:[
     ["account_name","نام سازمان","text",true],["account_type","نوع سازمان","select",true,[["organization","سازمان"],["company","شرکت"],["contractor","پیمانکار"],["individual","شخص"]]],
-    ["industry","صنعت","text"],["national_id","شناسه ملی","text"],["website","وب‌سایت","url"],["province","استان","text"],["city","شهر","text"],["address","نشانی","textarea"],
+    ["industry","صنعت","text"],["national_id","شناسه ملی","text"],["website","وب‌سایت","url"],["province","استان","text"],["city","شهر","text"],["address","نشانی","textarea"],["primary_contact_name","نام مخاطب اصلی","text"],["primary_contact_role","سمت مخاطب اصلی","text"],["primary_contact_phone","تلفن مخاطب اصلی","tel"],["primary_contact_email","ایمیل مخاطب اصلی","email"],
     ["contact_status","وضعیت ارتباط","select",true,[["uncontacted","تماس‌نگرفته"],["contacted","تماس‌گرفته"],["qualified","واجد شرایط"],["active","فعال"],["inactive","غیرفعال"]]],
     ["estimated_monthly_consumption_kg","مصرف ماهانه تخمینی (کیلوگرم)","number"],["estimated_monthly_spend","هزینه ماهانه تخمینی","number"],["priority_score","امتیاز اولویت","number"],["source_url","نشانی منبع","url"],["source_notes","یادداشت منبع","textarea"],["next_action_at","زمان اقدام بعدی","datetime-local"],["notes","یادداشت","textarea"]
   ]},
@@ -1291,6 +1291,94 @@ const OPERATIONAL_FORMS = {
   ]}
 };
 
+
+function renderAlfaAccountsWorkspace(content,module,workflow,results){
+  const tables=Object.fromEntries(results.map(x=>[x.table,x.result.rows||[]]));
+  const accounts=tables.alfa_accounts||[];
+  const contacts=tables.alfa_account_contacts||tables.alfa_contacts||tables.account_contacts||[];
+  const followups=tables.operation_events||[];
+  const section=make("section","alfa-accounts-workspace");
+  const head=make("div","alfa-accounts-head");
+  const copy=make("div","");
+  copy.append(make("span","alfa-kicker","ALFA • ACCOUNTS"),make("h3","","مدیریت حساب‌ها و ارتباطات تجاری"),make("p","muted","پرونده‌های زنده از منابع مجاز؛ انتخاب هر حساب، پنجرهٔ شناور جزئیات را باز می‌کند."));
+  const count=make("span","alfa-count",new Intl.NumberFormat("fa-IR").format(accounts.length)+" حساب");
+  head.append(copy,count);section.append(head);
+  const controls=make("div","alfa-account-controls");
+  const search=make("input","");search.type="search";search.placeholder="جست‌وجوی نام، صنعت، شهر یا مسئول ارتباط…";search.setAttribute("aria-label","جست‌وجوی حساب‌ها");
+  const status=make("select","");status.append(new Option("همه وضعیت‌ها",""));
+  [["uncontacted","تماس‌نگرفته"],["contacted","تماس‌گرفته"],["qualified","واجد شرایط"],["active","فعال"],["inactive","غیرفعال"]].forEach(([v,l])=>status.append(new Option(l,v)));
+  controls.append(search,status);section.append(controls);
+  const grid=make("div","alfa-account-grid");
+  const initials=name=>String(name||"؟").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toLocaleUpperCase("fa");
+  const labelStatus=value=>({uncontacted:"تماس‌نگرفته",contacted:"تماس‌گرفته",qualified:"واجد شرایط",active:"فعال",inactive:"غیرفعال"})[value]||value||"وضعیت نامشخص";
+  const safe=(obj,keys)=>{for(const key of keys){if(obj?.[key]!==undefined&&obj[key]!==null&&String(obj[key]).trim())return String(obj[key]);}return "—";};
+  const openProfile=(account,trigger)=>{
+    let overlay=document.querySelector(".alfa-profile-overlay");
+    if(!overlay){overlay=make("div","alfa-profile-overlay");overlay.addEventListener("click",e=>{if(e.target===overlay)closeProfile();});document.body.append(overlay);}
+    overlay.replaceChildren();
+    const dialog=make("section","alfa-profile-dialog");dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");dialog.setAttribute("aria-labelledby","alfa-profile-title");dialog.tabIndex=-1;
+    const close=make("button","alfa-profile-close","×");close.type="button";close.setAttribute("aria-label","بستن پنجره");close.addEventListener("click",closeProfile);
+    const hero=make("div","alfa-profile-hero");
+    const avatar=make("div","alfa-profile-avatar",initials(account.account_name));avatar.setAttribute("aria-hidden","true");
+    const identity=make("div","alfa-profile-identity");
+    const profileTitle=make("h3","",""+safe(account,["account_name"]));profileTitle.id="alfa-profile-title";
+    identity.append(make("span","alfa-kicker","ACCOUNT PROFILE"),profileTitle,make("p","",safe(account,["industry","account_type"])));
+    hero.append(avatar,identity,close);dialog.append(hero);
+    const facts=make("div","alfa-profile-facts");
+    [["وضعیت ارتباط",labelStatus(account.contact_status)],["مخاطب اصلی",safe(account,["primary_contact_name"])],["سمت مخاطب",safe(account,["primary_contact_role"])],["تلفن مخاطب",safe(account,["primary_contact_phone"])],["ایمیل مخاطب",safe(account,["primary_contact_email"])],["شهر / استان",[account.city,account.province].filter(Boolean).join("، ")||"—"],["وب‌سایت",safe(account,["website"])],["شناسه ملی",safe(account,["national_id"])],["مصرف ماهانه تخمینی",account.estimated_monthly_consumption_kg!=null?String(account.estimated_monthly_consumption_kg)+" کیلوگرم":"—"],["اقدام بعدی",safe(account,["next_action_at"])],["نشانی",safe(account,["address"])],["یادداشت",safe(account,["notes"]) ]].forEach(([k,v])=>{const item=make("div","alfa-profile-fact");item.append(make("small","",k),make("span","",v));facts.append(item);});
+    dialog.append(facts);
+    const linked=contacts.filter(c=>c.account_id===account.id);
+    const contactBlock=make("section","alfa-profile-section");contactBlock.append(make("h4","","اشخاص و مخاطبان مرتبط"));
+    if(linked.length){linked.forEach(c=>{const row=make("div","alfa-related-row");row.append(make("b","",safe(c,["full_name","contact_name","name"])),make("span","",safe(c,["role","job_title","position"])),make("span","",safe(c,["phone","email"])));contactBlock.append(row);});}
+    else contactBlock.append(make("p","empty-state","مخاطب مرتبطی در منابع بارگذاری‌شده وجود ندارد."));
+    dialog.append(contactBlock);
+    const history=make("section","alfa-profile-section");history.append(make("h4","","تاریخچه تعاملات"));
+    const related=followups.filter(f=>f.entity_table==="alfa_accounts"&&f.entity_id===account.id).sort((a,b)=>String(b.occurred_at||"").localeCompare(String(a.occurred_at||"")));
+    if(related.length){related.forEach((f,i)=>{const details=make("details","alfa-history-item");const summary=make("summary","",safe(f,["occurred_at"])+" • "+safe(f,["event_type","stage_key"]));details.append(summary,make("p","",typeof f.payload==="object"?JSON.stringify(f.payload):safe(f,["payload"])),make("p","muted","وضعیت: "+safe(f,["result_status"])));history.append(details);});}
+    else history.append(make("p","empty-state","تعامل ثبت‌شده‌ای برای این حساب در منابع بارگذاری‌شده وجود ندارد."));
+    dialog.append(history);
+    const footer=make("div","alfa-profile-footer");
+    footer.append(make("span","", "آخرین اقدام: "+safe(account,["next_action_at"])));
+    const edit=make("button","ghost","ویرایش پرونده");edit.type="button";
+    edit.addEventListener("click",()=>{
+      closeProfile();
+      const tableCard=content.querySelector('.data-table-card[data-table-name="alfa_accounts"]');
+      const rowIndex=accounts.findIndex(item=>String(item.id)===String(account.id));
+      const editButton=tableCard&&rowIndex>=0?[...tableCard.querySelectorAll("button")].find(button=>button.textContent==="ویرایش ردیف "+(rowIndex+1)):null;
+      if(editButton)editButton.click();
+      else showMessage("ویرایش این حساب در فهرست ۲۰ ردیف قابل‌ویرایش نیست؛ رکورد در فهرست زنده باقی می‌ماند و هیچ ردیف دیگری انتخاب نشد.");
+    });
+    footer.append(edit);dialog.append(footer);overlay.append(dialog);
+    document.body.classList.add("alfa-modal-open");
+    const onKey=e=>{if(e.key==="Escape")closeProfile();};
+    overlay._keyHandler=onKey;document.addEventListener("keydown",onKey);
+    overlay._returnFocus=trigger;dialog.focus();
+  };
+  function closeProfile(){const overlay=document.querySelector(".alfa-profile-overlay");if(!overlay)return;document.removeEventListener("keydown",overlay._keyHandler);overlay.remove();document.body.classList.remove("alfa-modal-open");overlay._returnFocus?.focus?.();}
+  function renderCards(){
+    grid.replaceChildren();
+    const q=search.value.trim().toLocaleLowerCase("fa");
+    const filtered=accounts.filter(a=>{
+      const hay=[a.account_name,a.industry,a.city,a.province,a.contact_status,a.primary_contact_name,a.primary_contact_role,a.primary_contact_phone,a.primary_contact_email,a.notes].filter(Boolean).join(" ").toLocaleLowerCase("fa");
+      return (!q||hay.includes(q))&&(!status.value||a.contact_status===status.value);
+    });
+    filtered.forEach(account=>{
+      const card=make("button","alfa-account-card");card.type="button";card.dataset.accountId=String(account.id);
+      const avatar=make("span","alfa-account-avatar",initials(account.account_name));
+      const body=make("span","alfa-account-card-body");
+      body.append(make("strong","",safe(account,["account_name"])),make("span","",safe(account,["industry","account_type"])),make("small","",safe(account,["city","province"])));
+      const badge=make("span","alfa-account-status",labelStatus(account.contact_status));
+      card.append(avatar,body,badge);card.addEventListener("click",()=>openProfile(account,card));grid.append(card);
+    });
+    if(!filtered.length)grid.append(make("p","empty-state","حسابی با این فیلتر پیدا نشد."));
+    count.textContent=new Intl.NumberFormat("fa-IR").format(filtered.length)+" از "+new Intl.NumberFormat("fa-IR").format(accounts.length)+" حساب";
+  }
+  search.addEventListener("input",renderCards);status.addEventListener("change",renderCards);
+  section.append(grid);
+  if(!accounts.length)section.append(make("p","empty-state","در داده‌های قابل‌دسترسی، حسابی برای نمایش وجود ندارد. این وضعیت به معنی خطای دسترسی نیست؛ وضعیت هر جدول در بخش منابع مشخص شده است."));
+  content.append(section);renderCards();
+}
+
 function createOperationalWorkspace(content,module,workflow,results){
   const contract=workflow.workflow?.operational_contract||{};
   const table=contract.entry_table;
@@ -1302,6 +1390,7 @@ function createOperationalWorkspace(content,module,workflow,results){
   section.dataset.entryTable=table;
   section.append(make("h3","",config.title));
   section.append(make("p","message","پیش‌نویس محلی → پیش‌نمایش کامل → تأیید نهایی. هیچ داده‌ای پیش از تأیید ذخیره نمی‌شود."));
+  if(table==="alfa_accounts")section.append(make("p","alfa-module-note","اطلاعات مخاطب اصلی در همان پرونده حساب ذخیره می‌شود؛ ثبت همچنان تابع پیش‌نمایش، تأیید نهایی و RLS سازمان است."));
   if(!orgs.length){
     section.append(make("p","empty-state","سازمان فعال از نشست احراز هویت‌شده و RLS قابل دریافت نیست؛ فرم در حالت فقط‌خواندنی باقی ماند."));
     content.append(section); return true;
@@ -1326,11 +1415,18 @@ function createOperationalWorkspace(content,module,workflow,results){
     wrap.append(input);form.append(wrap);fields[key]={input,type};
   };
   config.fields.forEach(add);
-  const orgSelect=make("label","form-field");orgSelect.append(make("span","","سازمان"));
-  const orgInput=make("select","");orgInput.append(new Option("انتخاب سازمان…",""));
+  const orgSelect=make("label","form-field");orgSelect.append(make("span","","سازمان مجاز از نشست کاربر"));
+  const orgInput=make("select","");orgInput.append(new Option("انتخاب سازمان مجاز…",""));
   orgs.forEach(o=>orgInput.append(new Option(o.name||o.slug,o.id)));
   if(orgs.length===1) orgInput.value=orgs[0].id;
-  orgSelect.append(orgInput);form.append(orgSelect);
+  if(module.module_key.startsWith("alfa.") && orgs.length===1){
+    orgSelect.append(make("span","organization-context-value",orgs[0].name||orgs[0].slug||"سازمان فعال نشست"));
+    orgInput.disabled=true;
+  }else{
+    orgSelect.append(orgInput);
+    if(orgs.length>1) orgSelect.append(make("small","muted","فقط سازمان‌هایی که نشست احراز‌شده و RLS مجاز کرده‌اند در این فهرست دیده می‌شوند."));
+  }
+  form.append(orgSelect);
   const message=make("p","message","");const preview=make("pre","operational-preview hidden","");
   const review=make("button","ghost","پیش‌نمایش");review.type="submit";
   const confirm=make("button","primary","تأیید نهایی و ثبت");confirm.type="button";confirm.disabled=true;
@@ -1338,8 +1434,8 @@ function createOperationalWorkspace(content,module,workflow,results){
   let pending=null;
   form.addEventListener("submit",e=>{
     e.preventDefault();
-    const organization_id=orgInput.value;
-    if(!organization_id){message.textContent="سازمان را انتخاب کن.";return;}
+    const organization_id=orgs.length===1?orgs[0].id:orgInput.value;
+    if(!organization_id){message.textContent="هیچ سازمان مجاز انتخاب نشده است؛ ثبت متوقف شد.";return;}
     const record={organization_id};
     try{
       for(const [key,meta] of Object.entries(fields)){
@@ -1590,6 +1686,212 @@ const DOMAIN_WORKSPACE_CONFIG = {
   "smart.priorities": {eyebrow:"SMART / PRIORITY QUEUE",title:"صف اولویت مأموریت‌ها",purpose:"تبدیل اقدام‌های موجود به صف اولویت‌دار با معیار اثر، فوریت، وابستگی و ظرفیت.",stages:["جمع‌آوری اقدام‌های واقعی","حذف موارد تکراری و بسته‌شده","امتیاز اثر و فوریت با معیار شفاف","کنترل وابستگی و ظرفیت","مرتب‌سازی صف اقدام","ارجاع به ماژول اجرا"],metrics:[["customer_followups","اقدام TAJ"],["alfa_followups","اقدام ALFA"],["growth_actions","اقدام GROWTH"],["daily_tasks","وظیفه روزانه"]],entry:"",readOnly:true}
 };
 
+
+function renderAlfaOpportunitiesWorkspace(content,module,workflow,results){
+ const t=Object.fromEntries(results.map(x=>[x.table,Array.isArray(x.result.rows)?x.result.rows:[]])),os=t.alfa_opportunities||[],as=t.alfa_accounts||[],ev=t.operation_events||[],am=new Map(as.map(a=>[a.id,a]));
+ const stages=[["research","تحقیق"],["qualification","ارزیابی"],["proposal","پیشنهاد"],["negotiation","مذاکره"],["won","موفق"],["lost","ناموفق"]],fmt=n=>new Intl.NumberFormat("fa-IR",{maximumFractionDigits:0}).format(Number(n)||0),money=(n,c)=>n==null?"نامشخص":fmt(n)+" "+({TOMAN:"تومان",IRR:"ریال",USD:"دلار",EUR:"یورو"}[c]||c||"");
+ const sec=make("section","alfa-opportunities-workspace"),head=make("div","alfa-opportunities-header"),intro=make("div","");
+ intro.append(make("span","alfa-kicker","ALFA • OPPORTUNITY INTELLIGENCE"),make("h3","","مرکز فرماندهی فرصت‌های تجاری"),make("p","muted","ترکیب قیف، ارزش وزنی، پرونده فرصت و صف اقدام؛ مبتنی بر داده‌های واقعی."));
+ head.append(intro,make("span","alfa-count",fmt(os.length)+" فرصت"));sec.append(head);
+ const weightedRows=os.filter(o=>!["won","lost"].includes(o.stage)&&o.estimated_invoice_value!=null),weightedCurrencies=[...new Set(weightedRows.map(o=>o.currency||"بدون ارز"))],weighted=weightedCurrencies.length>1?"چندارزی":fmt(weightedRows.reduce((n,o)=>n+Number(o.estimated_invoice_value||0)*Number(o.probability_percent||0)/100,0))+(weightedCurrencies[0]&&weightedCurrencies[0]!=="بدون ارز"?" "+weightedCurrencies[0]:""),open=os.filter(o=>!["won","lost"].includes(o.stage)).length,late=os.filter(o=>o.next_action_at&&new Date(o.next_action_at)<new Date()&&!["won","lost"].includes(o.stage)).length;
+ const mg=make("div","alfa-opportunity-metrics");[[fmt(os.length),"کل فرصت‌ها"],[fmt(open),"فرصت‌های باز"],[weighted,"ارزش وزنی (بدون تبدیل ارز)"],[fmt(late),"اقدام سررسیدگذشته"]].forEach(([v,l])=>{const c=make("article","alfa-opportunity-metric");c.append(make("strong","",v),make("span","",l));mg.append(c);});sec.append(mg);
+ const funnel=make("section","alfa-opportunity-funnel");funnel.append(make("h4","","قیف مرحله‌ای"));const fg=make("div","alfa-opportunity-stage-grid");
+ stages.forEach(([k,l])=>{const rr=os.filter(o=>o.stage===k),c=make("div","alfa-opportunity-stage-card"),groups={};rr.forEach(o=>{const cur=o.currency||"بدون ارز";groups[cur]=(groups[cur]||0)+(Number(o.estimated_invoice_value)||0);});const totalText=Object.entries(groups).map(([cur,val])=>fmt(val)+(cur==="بدون ارز"?"":" "+cur)).join(" • ");c.append(make("b","",l),make("strong","",fmt(rr.length)),make("small","","فرصت"),make("small","",rr.length?totalText:"بدون رکورد"));fg.append(c);});funnel.append(fg);sec.append(funnel);
+ const queue=make("section","alfa-opportunity-queue");queue.append(make("h4","","صف اقدام‌های فوری"));const urgent=os.filter(o=>o.next_action_at&&!["won","lost"].includes(o.stage)).sort((a,b)=>String(a.next_action_at).localeCompare(String(b.next_action_at))).slice(0,8);
+ if(urgent.length)urgent.forEach(o=>{const r=make("article","alfa-opportunity-queue-row");r.append(make("b","",o.title||"فرصت بدون عنوان"),make("span","",am.get(o.account_id)?.account_name||"سازمان نامشخص"),make("small","","موعد: "+o.next_action_at));r.addEventListener("click",()=>showOpportunityProfile(o));queue.append(r);});else queue.append(make("p","empty-state","اقدام زمان‌دار بازی وجود ندارد."));sec.append(queue);
+ const list=make("section","alfa-opportunity-list"),lh=make("div","alfa-opportunity-list-head");lh.append(make("h4","","پرونده فرصت‌ها"));const search=make("input","");search.type="search";search.placeholder="جست‌وجوی عنوان یا سازمان…";lh.append(search);list.append(lh);const cards=make("div","alfa-opportunity-card-grid");list.append(cards);sec.append(list);
+ function showOpportunityProfile(o){let ov=document.querySelector(".alfa-opportunity-overlay");if(!ov){ov=make("div","alfa-opportunity-overlay");document.body.append(ov);}const prev=document.activeElement,close=()=>{ov.classList.remove("is-open");document.body.classList.remove("dialog-open");document.removeEventListener("keydown",ov._keyHandler);prev?.focus?.();};ov.onclick=e=>{if(e.target===ov)close();};document.removeEventListener("keydown",ov._keyHandler);ov._keyHandler=e=>{if(e.key==="Escape")close();};document.addEventListener("keydown",ov._keyHandler);ov.replaceChildren();const d=make("section","alfa-opportunity-dialog");d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");d.setAttribute("aria-label","جزئیات فرصت");d.tabIndex=-1;const a=am.get(o.account_id),top=make("div","alfa-opportunity-dialog-head"),av=make("div","alfa-profile-avatar",String(a?.account_name||"?").split(/\s+/).slice(0,2).map(x=>x[0]).join("")),id=make("div","");id.append(make("span","alfa-kicker","OPPORTUNITY CASEFILE"),make("h3","",""+(o.title||"فرصت بدون عنوان")),make("p","",""+(a?.account_name||"سازمان نامشخص")));const x=make("button","alfa-profile-close","×");x.type="button";x.addEventListener("click",close);top.append(av,id,x);d.append(top);
+ const facts=make("div","alfa-profile-facts");[["سازمان",a?.account_name||"—"],["مرحله",stages.find(z=>z[0]===o.stage)?.[1]||o.stage||"—"],["نوع",o.opportunity_type||"—"],["ارزش",money(o.estimated_invoice_value,o.currency)],["احتمال",o.probability_percent==null?"—":fmt(o.probability_percent)+"٪"],["ارزش وزنی",o.estimated_invoice_value==null?"—":money(Number(o.estimated_invoice_value)*Number(o.probability_percent||0)/100,o.currency)],["تصمیم مورد انتظار",o.expected_decision_date||"—"],["کیفیت شواهد",o.evidence_quality||"—"],["رقیب/تأمین‌کننده فعلی",o.competitor_or_incumbent||"—"],["گام بعدی",o.next_step||"—"],["موعد اقدام",o.next_action_at||"—"],["منبع",o.source_url||o.source_reference||"—"],["یادداشت",o.notes||"—"]].forEach(([k,v])=>{const f=make("div","alfa-profile-fact");f.append(make("small","",k),make("span","",String(v)));facts.append(f);});d.append(facts);
+ const hist=make("section","alfa-profile-section");hist.append(make("h4","","رویدادهای ثبت‌شده"));const related=ev.filter(e=>e.entity_table==="alfa_opportunities"&&e.entity_id===o.id).sort((a,b)=>String(b.occurred_at||"").localeCompare(String(a.occurred_at||"")));if(related.length)related.forEach(e=>{const q=make("details","alfa-history-item");q.append(make("summary","",(e.occurred_at||"")+" • "+(e.event_type||e.stage_key||"رویداد")),make("p","",typeof e.payload==="object"?JSON.stringify(e.payload):String(e.payload||"")));hist.append(q);});else hist.append(make("p","empty-state","رویدادی برای این فرصت در منبع بارگذاری‌شده وجود ندارد."));d.append(hist);ov.append(d);ov.classList.add("is-open");document.body.classList.add("dialog-open");d.focus();}
+ function draw(){cards.replaceChildren();const q=search.value.trim().toLocaleLowerCase(),filtered=os.filter(o=>!q||String(o.title||"").toLocaleLowerCase().includes(q)||String(am.get(o.account_id)?.account_name||"").toLocaleLowerCase().includes(q));filtered.forEach(o=>{const a=am.get(o.account_id),c=make("button","alfa-opportunity-card");c.type="button";const top=make("div","alfa-opportunity-card-top");top.append(make("span","alfa-opportunity-stage-pill",stages.find(z=>z[0]===o.stage)?.[1]||o.stage||"—"),make("span","alfa-opportunity-probability",fmt(o.probability_percent)+"٪"));c.append(top,make("b","",""+(o.title||"فرصت بدون عنوان")),make("span","",a?.account_name||"سازمان نامشخص"),make("strong","",money(o.estimated_invoice_value,o.currency)),make("small","","اقدام بعدی: "+(o.next_action_at||"تعیین نشده")));c.addEventListener("click",()=>open(o));cards.append(c);});if(!filtered.length)cards.append(make("p","empty-state",os.length?"نتیجه‌ای برای جست‌وجو پیدا نشد.":"در منابع مجاز هنوز فرصتی ثبت نشده است."));}
+ search.addEventListener("input",draw);if(!os.length)sec.append(make("p","empty-state","قیف فعلاً خالی است؛ داده نمونه یا ساختگی نمایش داده نمی‌شود."));content.append(sec);draw();
+}
+
+function renderAlfaAdditionalWorkspace(content,module,results){
+  const key=module.module_key;
+  const rows=Object.fromEntries(results.map(x=>[x.table,Array.isArray(x.result.rows)?x.result.rows:[]]));
+  const section=make("section","alfa-module-workspace");
+  const heading=make("div","alfa-module-workspace-head");
+  const titles={
+    "alfa.requirements":["NEEDS & REQUIREMENTS","ماتریس نیاز فنی و تجاری","مقدار، واحد، تناوب، سطح قطعیت و شکاف اطلاعات بر اساس نیازهای ثبت‌شده."],
+    "alfa.evidence":["EVIDENCE CHAIN","زنجیره شواهد و اسناد","اتصال هر مدرک به سازمان و فرصت، همراه با وضعیت راستی‌آزمایی و تاریخچه."],
+    "alfa.suppliers":["SUPPLIER INTELLIGENCE","مرکز ارزیابی تأمین‌کننده","ظرفیت، احراز، دسته کالا، شرایط تحویل و سابقه استعلام."],
+    "alfa.quotes":["QUOTE COMPARISON","مقایسه پیشنهادهای تأمین","مقایسه فقط میان پیشنهادهای هم‌مبنا از نظر محصول، واحد و ارز."],
+    "alfa.proposals":["PROPOSAL BUILDER","میزکار پیشنهاد تجاری","مرور نسخه‌های پیشنهاد، ارزش، اعتبار، شروط و قراردادهای متصل."],
+    "alfa.followups":["FOLLOW-UP COMMAND","مرکز فرماندهی پیگیری","صف موعددار تعاملات با تفکیک سررسیدگذشته، امروز و آینده."],
+    "alfa.analytics":["COMMERCIAL ANALYTICS","داشبورد تحلیل مدیریتی","شاخص‌های قیف، نرخ تبدیل، ارزش وزنی و روند ثبت فرصت‌ها؛ فقط خواندنی."]
+  };
+  const meta=titles[key];if(!meta)return false;
+  heading.append(make("span","alfa-kicker",meta[0]),make("h3","",meta[1]),make("p","",meta[2]));section.append(heading);
+  const cardGrid=make("div","alfa-module-card-grid");
+  const addCard=(title,main,sub)=>{
+    const card=make("article","alfa-module-card");
+    card.append(make("small","",title),make("strong","",String(main)),make("span","",sub||""));
+    cardGrid.append(card);
+  };
+  const fmt=n=>new Intl.NumberFormat("fa-IR",{maximumFractionDigits:2}).format(Number(n)||0);
+  const money=(n,c)=>n==null?"—":fmt(n)+" "+({TOMAN:"تومان",IRR:"ریال",USD:"دلار",EUR:"یورو"}[c]||c||"");
+  const accountMap=new Map((rows.alfa_accounts||[]).map(x=>[x.id,x]));
+  const opportunityMap=new Map((rows.alfa_opportunities||[]).map(x=>[x.id,x]));
+  if(key==="alfa.requirements"){
+    const items=rows.alfa_requirements||[];
+    addCard("نیازهای ثبت‌شده",items.length,"رکورد واقعی");
+    addCard("فرصت‌های مرتبط",(rows.alfa_opportunities||[]).length,"از منبع مجاز");
+    addCard("نیازهای با اطلاعات ناقص",items.filter(x=>!x.estimated_monthly_quantity||!x.unit||!x.delivery_frequency||!x.certainty).length,"بر اساس فیلدهای خالی");
+    section.append(cardGrid);
+    const list=make("div","alfa-module-record-list");
+    items.forEach(item=>{
+      const gaps=[];
+      if(item.estimated_monthly_quantity==null)gaps.push("مقدار ماهانه");
+      if(!item.unit)gaps.push("واحد");
+      if(!item.delivery_frequency)gaps.push("تناوب");
+      if(!item.product_specification)gaps.push("مشخصات فنی");
+      if(!item.certainty)gaps.push("سطح قطعیت");
+      const card=make("article","alfa-module-record");
+      card.append(make("b","",item.product_category||"نیاز بدون دسته"),make("span","",opportunityMap.get(item.opportunity_id)?.title||"فرصت نامشخص"));
+      card.append(make("p","",[(item.product_specification||"مشخصات ثبت نشده"),(item.estimated_monthly_quantity==null?"مقدار نامشخص":fmt(item.estimated_monthly_quantity)+" "+(item.unit||"")), (item.delivery_frequency||"تناوب نامشخص"),("قطعیت: "+(item.certainty||"نامشخص"))].join(" • ")));
+      card.append(make("small",gaps.length?"alfa-gap":"alfa-ok",gaps.length?"شکاف اطلاعات: "+gaps.join("، "):"فیلدهای پایه تکمیل شده‌اند."));
+      list.append(card);
+    });
+    if(!items.length)list.append(make("p","empty-state","هنوز نیاز ثبت‌شده‌ای در منبع مجاز وجود ندارد."));
+    section.append(list,make("p","alfa-module-note","فیلد منبع مستقل برای هر مقدار در جدول نیازمندی وجود ندارد؛ مفروضات و شکاف‌ها نمایش داده می‌شوند، اما ادعای تأیید منبع بدون رکورد شواهد مرتبط انجام نمی‌شود."));
+  }else if(key==="alfa.evidence"){
+    const items=rows.alfa_evidence||[];
+    addCard("اسناد و شواهد",items.length,"رکورد واقعی");
+    addCard("تأییدشده",items.filter(x=>x.verification_status==="verified").length,"وضعیت راستی‌آزمایی");
+    addCard("در انتظار بررسی",items.filter(x=>["unverified","partial"].includes(x.verification_status)).length,"نیازمند بازبینی");
+    section.append(cardGrid);
+    const list=make("div","alfa-module-record-list");
+    items.forEach(item=>{
+      const card=make("article","alfa-module-record");
+      card.append(make("b","",item.title||"مدرک بدون عنوان"),make("span","",item.evidence_type||"نوع نامشخص"));
+      card.append(make("p","",["سازمان: "+(accountMap.get(item.account_id)?.account_name||"نامشخص"),"فرصت: "+(opportunityMap.get(item.opportunity_id)?.title||"نامشخص"),"تاریخ: "+(item.evidence_date||"—"),"وضعیت: "+(item.verification_status||"ثبت نشده")].join(" • ")));
+      card.append(make("small","",item.source_url||item.document_reference||"منبع/شناسه سند ثبت نشده"));
+      if(item.evidence_summary)card.append(make("p","",item.evidence_summary));
+      list.append(card);
+    });
+    if(!items.length)list.append(make("p","empty-state","هنوز سند یا شاهدی در منبع مجاز ثبت نشده است."));
+    section.append(list);
+    section.append(make("p","alfa-module-note","اتصال مستقیم به نیازمندی در ساختار فعلی ستون مستقل ندارد؛ پیوند نیاز از مسیر فرصت مرتبط نمایش داده می‌شود. برای پیوند مستقیم به نیاز، ابتدا باید تغییر ساختار جداگانه بررسی و تأیید شود."));
+  }else if(key==="alfa.suppliers"){
+    const items=rows.alfa_suppliers||[],quotes=rows.alfa_supplier_quotes||[];
+    addCard("تأمین‌کنندگان",items.length,"پرونده ثبت‌شده");
+    addCard("احراز تأییدشده",items.filter(x=>x.verification_status==="verified").length,"از کل تأمین‌کنندگان");
+    addCard("استعلام‌های متصل",quotes.length,"تاریخچه قیمت");
+    section.append(cardGrid);
+    const list=make("div","alfa-module-record-list");
+    items.forEach(item=>{
+      const related=quotes.filter(q=>q.supplier_id===item.id);
+      const card=make("article","alfa-module-record");
+      card.append(make("b","",item.supplier_name||"تأمین‌کننده بدون نام"),make("span","",item.verification_status||"احراز نامشخص"));
+      card.append(make("p","",[(item.supplier_type||"نوع نامشخص"),(item.city||"شهر نامشخص"),(Array.isArray(item.product_categories)?item.product_categories.join("، "):"دسته ثبت نشده")].join(" • ")));
+      card.append(make("small","", "ظرفیت: "+(item.capacity_notes||"ثبت نشده")+" • شرایط تحویل: "+(item.delivery_terms||"ثبت نشده")+" • استعلام مرتبط: "+fmt(related.length)));
+      list.append(card);
+    });
+    if(!items.length)list.append(make("p","empty-state","هنوز تأمین‌کننده‌ای در منبع مجاز ثبت نشده است."));
+    section.append(list,make("p","alfa-module-note","ارزیابی کیفیت مستقل و اتصال مستقیم مدرک به شناسه تأمین‌کننده در ساختار فعلی وجود ندارد؛ وضعیت احراز و مدارک قابل‌دسترسی نمایش داده می‌شود. برای امتیاز کیفیت ساختاریافته، تغییر دیتابیس جداگانه لازم است."));
+  }else if(key==="alfa.quotes"){
+    const items=rows.alfa_supplier_quotes||[],suppliers=new Map((rows.alfa_suppliers||[]).map(x=>[x.id,x]));
+    addCard("پیشنهادهای قیمت",items.length,"رکورد واقعی");
+    addCard("تأمین‌کنندگان",suppliers.size,"در فهرست مجاز");
+    addCard("پیشنهادهای منقضی",items.filter(x=>x.quote_valid_until&&new Date(x.quote_valid_until+"T23:59:59")<new Date()).length,"بر اساس تاریخ اعتبار");
+    section.append(cardGrid);
+    const groups=new Map();
+    items.forEach(item=>{
+      const k=[item.product_or_service||"",item.unit||"",item.currency||""].join("|");
+      if(!groups.has(k))groups.set(k,[]);groups.get(k).push(item);
+    });
+    groups.forEach((group,k)=>{
+      const [product,unit,currency]=k.split("|");
+      const block=make("section","alfa-quote-group");
+      block.append(make("h4","",product+" • "+unit+" • "+currency));
+      group.sort((a,b)=>Number(a.unit_price||Infinity)-Number(b.unit_price||Infinity));
+      const table=make("div","alfa-quote-table");
+      const header=make("div","alfa-quote-row is-head");["تأمین‌کننده","قیمت واحد","MOQ","تحویل","اعتبار","حمل","وضعیت"].forEach(v=>header.append(make("span","",v)));table.append(header);
+      group.forEach(q=>{
+        const row=make("div","alfa-quote-row");
+        [suppliers.get(q.supplier_id)?.supplier_name||"تأمین‌کننده نامشخص",money(q.unit_price,q.currency),q.minimum_order_quantity==null?"—":fmt(q.minimum_order_quantity)+" "+unit,q.lead_time_days==null?"—":fmt(q.lead_time_days)+" روز",q.quote_valid_until||"—",money(q.shipping_cost,q.currency),q.quote_status||"—"].forEach(v=>row.append(make("span","",String(v))));
+        table.append(row);
+      });
+      block.append(table,make("small","alfa-module-note","مقایسه فقط در همین گروه هم‌واحد و هم‌ارز انجام شده؛ نرخ تبدیل ارز یا هزینه حمل سرشکن‌شده فرض نشده است."));
+      section.append(block);
+    });
+    if(!items.length)section.append(make("p","empty-state","استعلام قیمتی برای مقایسه وجود ندارد."));
+    section.append(make("p","alfa-module-note","پیوند مستقیم استعلام به شناسه نیازمندی در جدول فعلی وجود ندارد؛ ارتباط از مسیر فرصت تجاری حفظ می‌شود. مقایسه فقط برای محصول، واحد و ارز یکسان انجام می‌شود."));
+  }else if(key==="alfa.proposals"){
+    const items=rows.alfa_proposals||[],contracts=rows.alfa_contracts||[];
+    addCard("پیشنهادها",items.length,"نسخه‌های ثبت‌شده");
+    addCard("قراردادها",contracts.length,"رکورد مرتبط");
+    addCard("پیشنهادهای ارسال‌شده",items.filter(x=>x.status==="sent").length,"وضعیت ثبت‌شده");
+    section.append(cardGrid);
+    const list=make("div","alfa-module-record-list");
+    items.slice().sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||""))).forEach(item=>{
+      const related=contracts.filter(c=>c.opportunity_id===item.opportunity_id);
+      const card=make("article","alfa-module-record");
+      card.append(make("b","",item.proposal_code||"پیشنهاد بدون کد"),make("span","",item.status||"وضعیت نامشخص"));
+      card.append(make("p","",["فرصت: "+(opportunityMap.get(item.opportunity_id)?.title||"نامشخص"),"ارزش: "+money(item.total_value,item.currency),"اعتبار تا: "+(item.validity_until||"—"),"حاشیه سود: "+(item.gross_margin_percent==null?"—":fmt(item.gross_margin_percent)+"٪")].join(" • ")));
+      card.append(make("small","", "قراردادهای مرتبط: "+fmt(related.length)+" • ایجاد: "+(item.created_at||"—")+" • آخرین تغییر: "+(item.updated_at||"—")));
+      if(item.delivery_terms||item.payment_terms)card.append(make("p","",["تحویل: "+(item.delivery_terms||"—"),"پرداخت: "+(item.payment_terms||"—")].join(" • ")));
+      list.append(card);
+    });
+    if(!items.length)list.append(make("p","empty-state","پیشنهادی ثبت نشده است؛ فرم پایین صفحه برای پیش‌نویس جدید در دسترس است."));
+    section.append(list);
+    section.append(make("p","alfa-module-note","نسخه‌بندی فعلی بر اساس کد پیشنهاد و رکوردهای مستقل متصل به فرصت قابل مشاهده است؛ شماره نسخه خودکار در ساختار دیتابیس موجود نیست."));
+  }else if(key==="alfa.followups"){
+    const items=(rows.alfa_followups||[]).slice().sort((a,b)=>String(a.next_action_at||"9999").localeCompare(String(b.next_action_at||"9999")));
+    const now=new Date(),tehranToday=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit"}).format(now),overdue=items.filter(x=>x.next_action_at&&new Date(x.next_action_at)<now),today=items.filter(x=>x.next_action_at&&new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(x.next_action_at))===tehranToday);
+    addCard("کل پیگیری‌ها",items.length,"ثبت‌شده");
+    addCard("سررسیدگذشته",overdue.length,"موعد گذشته");
+    addCard("موعد امروز",today.length,"بر اساس زمان دستگاه");
+    section.append(cardGrid);
+    const list=make("div","alfa-module-record-list");
+    items.forEach(item=>{
+      const overdueNow=item.next_action_at&&new Date(item.next_action_at)<now;
+      const card=make("article","alfa-module-record");
+      card.append(make("b","",item.next_action||"پیگیری بدون عنوان"),make("span",overdueNow?"alfa-gap":"",overdueNow?"سررسیدگذشته":(item.next_action_at||"بدون موعد")));
+      card.append(make("p","",["سازمان: "+(accountMap.get(item.account_id)?.account_name||"نامشخص"),"فرصت: "+(opportunityMap.get(item.opportunity_id)?.title||"—"),"مخاطب: "+(item.contact_name||"—"),"کانال: "+(item.channel||"—")].join(" • ")));
+      card.append(make("small","", "تعامل: "+(item.interaction_at||"—")+" • نتیجه: "+(item.outcome||"ثبت نشده")));
+      if(item.objection||item.commitment)card.append(make("p","",["مانع: "+(item.objection||"—"),"تعهد: "+(item.commitment||"—")].join(" • ")));
+      list.append(card);
+    });
+    if(!items.length)list.append(make("p","empty-state","پیگیری‌ای ثبت نشده است."));
+    section.append(list);
+    section.append(make("p","alfa-module-note","اولویت صف از روی موعد واقعی محاسبه می‌شود؛ فیلد اولویت مستقل یا ارسال یادآور خودکار در جدول فعلی وجود ندارد."));
+  }else if(key==="alfa.analytics"){
+    const opps=rows.alfa_opportunities||[],active=opps.filter(x=>!["won","lost"].includes(x.stage)),won=opps.filter(x=>x.stage==="won").length,lost=opps.filter(x=>x.stage==="lost").length,closed=won+lost;
+    const currencies=[...new Set(active.filter(x=>x.estimated_invoice_value!=null).map(x=>x.currency||"بدون ارز"))];
+    const weighted=currencies.length>1?"چندارزی":money(active.reduce((sum,x)=>sum+Number(x.estimated_invoice_value||0)*Number(x.probability_percent||0)/100,0),currencies[0]);
+    addCard("کل فرصت‌ها",opps.length,"داده واقعی");
+    addCard("فرصت‌های باز",active.length,"در قیف");
+    addCard("ارزش وزنی",weighted,"بدون تبدیل ارز");
+    addCard("نرخ برد",closed?fmt(won/closed*100)+"٪":"—",closed?"برد ÷ فرصت‌های بسته‌شده":"داده بسته‌شده کافی نیست");
+    section.append(cardGrid);
+    const funnel=make("section","alfa-analytics-block");funnel.append(make("h4","","توزیع مرحله‌ای قیف"));
+    const stages=[["research","تحقیق"],["qualification","ارزیابی"],["proposal","پیشنهاد"],["negotiation","مذاکره"],["won","موفق"],["lost","ناموفق"]];
+    stages.forEach(([stage,label])=>{
+      const n=opps.filter(x=>x.stage===stage).length,row=make("div","alfa-analytics-bar-row");
+      row.append(make("span","",label),make("div","alfa-analytics-track"));
+      const track=row.querySelector(".alfa-analytics-track"),bar=make("i","");bar.style.width=(opps.length?Math.max(0,n/opps.length*100):0)+"%";track.append(bar);
+      row.append(make("b","",fmt(n)));funnel.append(row);
+    });
+    section.append(funnel);
+    const months=new Map();
+    opps.forEach(x=>{if(!x.created_at)return;const d=new Date(x.created_at);if(Number.isNaN(d.getTime()))return;const k=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");months.set(k,(months.get(k)||0)+1);});
+    const trend=make("section","alfa-analytics-block");trend.append(make("h4","","روند ایجاد فرصت‌ها بر اساس تاریخ ثبت"));
+    if(months.size){const max=Math.max(...months.values(),1);[...months.entries()].sort((a,b)=>a[0].localeCompare(b[0])).slice(-6).forEach(([month,n])=>{const row=make("div","alfa-analytics-bar-row");row.append(make("span","",month),make("div","alfa-analytics-track"));const bar=make("i","");bar.style.width=(n/max*100)+"%";row.querySelector(".alfa-analytics-track").append(bar);row.append(make("b","",fmt(n)));trend.append(row);});}
+    else trend.append(make("p","empty-state","داده تاریخ‌دار کافی برای محاسبه روند وجود ندارد."));
+    section.append(trend);
+    const priority=make("section","alfa-analytics-block");priority.append(make("h4","","حساب‌های اولویت‌دار"));
+    const priorityRows=rows.alfa_priority_accounts||[];
+    priorityRows.slice().sort((a,b)=>Number(b.priority_score||0)-Number(a.priority_score||0)).slice(0,10).forEach(x=>{const row=make("div","alfa-module-record");row.append(make("b","",x.account_name||"حساب بدون نام"),make("span","", "امتیاز "+fmt(x.priority_score)));row.append(make("small","",[(x.city||"شهر نامشخص"),(x.contact_status||"وضعیت نامشخص"),(x.next_action_at||"بدون موعد")].join(" • ")));priority.append(row);});
+    if(!priorityRows.length)priority.append(make("p","empty-state","حساب اولویت‌داری در منبع مجاز برنگشته است."));
+    section.append(priority);
+    section.append(make("p","alfa-module-note","این نما فقط خواندنی است. نرخ برد فقط از فرصت‌های بسته‌شده محاسبه می‌شود؛ ارزش‌های چندارزی با هم جمع نمی‌شوند. روند بر اساس created_at رکوردهاست."));
+  }
+  content.append(section);
+  return true;
+}
+
 function renderOperationalCockpit(content,module,workflow,results){
   const cfg=DOMAIN_WORKSPACE_CONFIG[module.module_key];
   if(!cfg)return;
@@ -1800,6 +2102,30 @@ async function openModule(module) {
   }
   else if (module.module_key === "taj.crm" && results.every(x => !x.result.error)) createCrmWorkspace(content, module, results);
   else if (module.module_key === "taj.products" && results.every(x => !x.result.error)) { createProductsWorkspace(content, module, results); for (const item of results) if (item.table !== "organizations") content.append(renderReadTable(item.table,item.result,module,workflow,results)); }
+  else if (module.module_key === "alfa.opportunities" && results.every(x => !x.result.error)) {
+    renderAlfaOpportunitiesWorkspace(content,module,workflow,results);
+    const allowedForms=(workflow.workflow?.operational_contract?.write_tables||[]).filter(table=>OPERATIONAL_FORMS[table]);
+    for(const table of allowedForms){const scoped={...workflow,workflow:{...workflow.workflow,operational_contract:{...workflow.workflow.operational_contract,entry_table:table}}};createOperationalWorkspace(content,module,scoped,results);}
+    for (const item of results) content.append(renderReadTable(item.table,item.result,module,workflow,results));
+  }
+  else if (module.module_key === "alfa.accounts" && results.every(x => !x.result.error)) {
+    renderAlfaAccountsWorkspace(content,module,workflow,results);
+    const allowedForms=(workflow.workflow?.operational_contract?.write_tables||[]).filter(table=>OPERATIONAL_FORMS[table]);
+    for(const table of allowedForms){
+      const scoped={...workflow,workflow:{...workflow.workflow,operational_contract:{...workflow.workflow.operational_contract,entry_table:table}}};
+      createOperationalWorkspace(content,module,scoped,results);
+    }
+    for (const item of results) content.append(renderReadTable(item.table,item.result,module,workflow,results));
+  }
+  else if (module.module_key.startsWith("alfa.") && !["alfa.accounts","alfa.opportunities"].includes(module.module_key) && results.every(x => !x.result.error)) {
+    renderAlfaAdditionalWorkspace(content,module,results);
+    const allowedForms=(workflow.workflow?.operational_contract?.write_tables||[]).filter(table=>OPERATIONAL_FORMS[table]);
+    for(const table of allowedForms){
+      const scoped={...workflow,workflow:{...workflow.workflow,operational_contract:{...workflow.workflow.operational_contract,entry_table:table}}};
+      createOperationalWorkspace(content,module,scoped,results);
+    }
+    for (const item of results) content.append(renderReadTable(item.table,item.result,module,workflow,results));
+  }
   else if (workflow.write_policy === "confirm" && results.every(x => !x.result.error)) {
     const allowedForms=(workflow.workflow?.operational_contract?.write_tables||[]).filter(table=>OPERATIONAL_FORMS[table]&&table!=="visit_reports");
     let rendered=false;
