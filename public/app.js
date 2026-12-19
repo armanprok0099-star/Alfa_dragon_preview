@@ -495,7 +495,9 @@ async function openMissionHub(kind="missions") {
     missions.sort((a,b)=>a.end-b.end);
     if(kind==="alerts"){
       const notices=getRows("notifications");
+      const followupNotices=getRows("followup_notifications");
       const alertItems=notices.filter(n=>!n.is_dismissed).map(n=>({title:n.title,body:n.body,when:n.scheduled_at||n.created_at,read:n.is_read,type:n.notification_type}));
+      followupNotices.filter(n=>n.status!=="delivered"&&n.status!=="dismissed").forEach(n=>alertItems.push({title:"یادآور پیگیری تاج",body:n.payload?.title||n.payload?.body||"پیگیری زمان‌بندی‌شده",when:n.scheduled_for,read:false,type:n.status}));
       missions.filter(m=>m.status==="overdue"||m.status==="planned").forEach(m=>alertItems.push({title:m.title,body:m.module+" • "+(m.status==="overdue"?"موعد گذشته":"موعد پیش‌رو"),when:m.end.toISOString(),read:false,type:m.status}));
       alertItems.sort((a,b)=>new Date(a.when||0)-new Date(b.when||0));
       if(!alertItems.length) list.append(make("div","mission-hub-empty","در داده‌های قابل‌دسترسی اعلان فعالی وجود ندارد."));
@@ -529,6 +531,8 @@ async function openMissionHub(kind="missions") {
         const startRaw=m.row.starts_on||m.row.created_at||m.row.scheduled_at||m.row.interaction_at;
         const start=startRaw?new Date(startRaw):null;
         const total=start&&!Number.isNaN(start.getTime())?m.end.getTime()-start.getTime():0;
+        card.dataset.start=start&&!Number.isNaN(start.getTime())?start.toISOString():"";
+        card.dataset.total=String(total);
         if(total>0){const pct=Math.max(0,Math.min(100,(Date.now()-start.getTime())/total*100));fill.style.width=pct+"%";}
         else fill.style.width=m.status==="completed"?"100%":"0%";
         bar.append(fill);card.append(timer,bar);list.append(card);
@@ -544,6 +548,10 @@ async function openMissionHub(kind="missions") {
     overlay.querySelectorAll(".mission-hub-card[data-deadline]").forEach(card=>{
       const timer=card.querySelector(".mission-hub-timer");
       if(timer)timer.textContent=missionHubRemaining(new Date(card.dataset.deadline));
+      const fill=card.querySelector(".mission-hub-fill");
+      const start=card.dataset.start?new Date(card.dataset.start):null;
+      const total=Number(card.dataset.total||0);
+      if(fill&&start&&total>0)fill.style.width=Math.max(0,Math.min(100,(Date.now()-start.getTime())/total*100))+"%";
     });
   },1000);
 }
