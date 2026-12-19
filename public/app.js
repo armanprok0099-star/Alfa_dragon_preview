@@ -445,6 +445,7 @@ function renderReadTable(tableName, result, module=null, workflow=null, allResul
     return card;
   }
   const rows = Array.isArray(result.rows) ? result.rows : [];
+  if (tableName === "products" || tableName === "product_price_versions") card.dataset.rows = JSON.stringify(rows);
   const accessCheck = (state.bootstrap?.table_checks || []).find(item => item.table === tableName);
   const status = rows.length === 0
     ? accessCheck?.status === "rls_filtered_empty"

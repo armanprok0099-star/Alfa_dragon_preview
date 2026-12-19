@@ -1,0 +1,80 @@
+
+/* TAJ Products — touch-first Android/web workspace */
+.taj-products-shell{width:100%;display:grid;gap:14px;color:var(--ivory);margin:0 0 18px}
+.taj-products-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:20px;border:1px solid #b58b5245;border-radius:16px;background:radial-gradient(circle at 85% 15%,#4a352a 0,transparent 42%),linear-gradient(145deg,#202a39,#111720);box-shadow:0 14px 34px #0004}
+.taj-products-kicker{font:700 9px Georgia,serif;letter-spacing:1.7px;color:#d4ad77}
+.taj-products-top h2{font-size:clamp(20px,5vw,27px);margin:8px 0}
+.taj-products-top p{font-size:12px;line-height:1.8;color:#aeb8c7;margin:0}
+.taj-products-live{font-size:10px;color:#9bd0ac;white-space:nowrap;border:1px solid #65b88b44;border-radius:20px;padding:6px 9px}
+.taj-products-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.taj-products-metric{display:grid;gap:5px;padding:13px;border:1px solid var(--line);border-radius:13px;background:#ffffff08}
+.taj-products-metric strong{font-size:21px;color:#e3c18f}
+.taj-products-metric span{font-size:10px;color:var(--muted)}
+.taj-products-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:5px;border:1px solid var(--line);border-radius:13px;background:#0d131d}
+.taj-products-tabs button{min-width:0;padding:11px 5px;border:0;border-radius:9px;background:transparent;color:#aeb8c7;font:11px Tahoma;cursor:pointer}
+.taj-products-tabs button.is-active{background:linear-gradient(135deg,#89633d,#c29a65);color:#17191d;font-weight:700}
+.taj-products-panel{display:grid;gap:12px;padding:15px;border:1px solid var(--line);border-radius:15px;background:linear-gradient(145deg,#1b2430,#121923)}
+.taj-products-panel.hidden{display:none!important}
+.taj-products-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.taj-products-panel-head h3{margin:0;font-size:15px}
+.taj-products-search,.taj-products-filter-row select{width:100%;min-width:0;padding:12px;border:1px solid #39485c;border-radius:10px;background:#0e151f;color:var(--ivory);font:12px Tahoma}
+.taj-products-filter-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.taj-products-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.taj-products-card{display:grid;justify-items:start;gap:7px;min-width:0;padding:13px;text-align:right;border:1px solid #ffffff16;border-radius:13px;background:linear-gradient(145deg,#263344,#151e2a);color:var(--ivory);cursor:pointer}
+.taj-products-card:active{transform:scale(.985)}
+.taj-products-card-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:#b58b5222;color:#d7b27c;font-size:19px}
+.taj-products-card strong{font-size:12px;overflow-wrap:anywhere}
+.taj-products-card small,.taj-products-card-blend{font-size:10px;color:#aeb8c7;line-height:1.7}
+.taj-products-card-blend{color:#d8bd94}
+.taj-products-empty,.taj-products-detail-empty{padding:18px;border:1px dashed #64748b66;border-radius:12px;color:var(--muted);font-size:12px;text-align:center}
+.taj-products-detail{display:grid;gap:14px}
+.taj-products-detail-title{display:flex;align-items:center;gap:12px;padding:14px;border-radius:13px;background:#ffffff08}
+.taj-products-product-mark{display:grid;place-items:center;width:54px;height:54px;border-radius:15px;background:linear-gradient(145deg,#63442d,#bd8d5d);font-size:27px}
+.taj-products-detail-title h3{font-size:17px;margin:0 0 5px}
+.taj-products-detail-title p{font-size:10px;color:var(--muted);margin:0}
+.taj-products-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.taj-products-fact{display:grid;gap:6px;padding:11px;border:1px solid var(--line);border-radius:10px;background:#0e151f;min-width:0}
+.taj-products-fact span{font-size:10px;color:var(--muted)}
+.taj-products-fact b{font-size:12px;overflow-wrap:anywhere}
+.taj-products-price-history{padding:13px;border:1px solid var(--line);border-radius:12px;background:#0d141e}
+.taj-products-price-history h4{margin:0 0 9px;font-size:13px}
+.taj-products-price-row{display:grid;grid-template-columns:1fr auto;gap:5px;padding:9px 0;border-top:1px solid var(--line)}
+.taj-products-price-row b{font-size:12px}
+.taj-products-price-row span{grid-column:1;font-size:10px;color:var(--muted)}
+.taj-products-price-row em{grid-column:2;grid-row:1/3;align-self:center;font-size:9px;font-style:normal;color:#9bd0ac}
+.taj-products-safety{padding:10px;border-right:2px solid #b58b52;background:#b58b5212;color:#d7c09d;font-size:10px;line-height:1.8}
+.taj-products-source-table{margin-top:8px}
+@media(max-width:520px){.taj-products-top{padding:16px}.taj-products-metrics{gap:6px}.taj-products-metric{padding:10px}.taj-products-metric strong{font-size:18px}.taj-products-metric span{font-size:9px}.taj-products-tabs button{font-size:10px;padding:10px 2px}.taj-products-grid{grid-template-columns:1fr}.taj-products-filter-row{grid-template-columns:1fr}.taj-products-panel{padding:12px}.taj-products-facts{grid-template-columns:1fr 1fr}}
+@media(min-width:521px) and (max-width:760px){.taj-products-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.taj-products-tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
+.taj-products-variant-form{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.taj-products-variant-form select,.taj-products-variant-form input{width:100%;min-width:0;padding:12px;border:1px solid #39485c;border-radius:10px;background:#0e151f;color:var(--ivory);font:12px Tahoma}
+.taj-products-variant-form input{grid-column:1/-1}
+@media(max-width:520px){.taj-products-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.taj-products-variant-form{grid-template-columns:1fr}}
+
+
+/* Approved product workspace palette — geometry, imagery and typography unchanged */
+.taj-products-shell{color:#EAF5EF}
+.taj-products-top{border-color:var(--turquoise);background:radial-gradient(circle at 85% 15%,rgba(57,216,232,.2) 0,transparent 42%),linear-gradient(145deg,#101319,#087F55);}
+.taj-products-kicker{color:var(--champagne)}
+.taj-products-top p,.taj-products-card small,.taj-products-card-blend{color:var(--silver)}
+.taj-products-live{color:var(--mint);border-color:var(--turquoise)}
+.taj-products-metric{border-color:rgba(57,216,232,.45);background:var(--surface-black)}
+.taj-products-metric strong{color:var(--champagne)}
+.taj-products-tabs{border-color:var(--turquoise);background:var(--surface-black)}
+.taj-products-tabs button{color:var(--silver)}
+.taj-products-tabs button.is-active{background:linear-gradient(135deg,var(--mint),var(--neon));color:var(--surface-black)}
+.taj-products-panel{border-color:rgba(57,216,232,.48);background:linear-gradient(145deg,#101319,#123D30)}
+.taj-products-search,.taj-products-filter-row select,.taj-products-variant-form select,.taj-products-variant-form input{border-color:rgba(57,216,232,.55);background:var(--surface-black);color:#EAF5EF}
+.taj-products-card{border-color:rgba(57,216,232,.48);background:linear-gradient(145deg,#55D6A4,#101319);color:#101319}
+.taj-products-card-icon{background:rgba(16,19,25,.9);color:var(--silver);border:1px solid var(--champagne)}
+.taj-products-card strong{color:#101319}
+.taj-products-card-blend{color:#101319}
+.taj-products-empty,.taj-products-detail-empty{border-color:var(--silver);color:var(--silver)}
+.taj-products-detail-title{background:rgba(85,214,164,.16);border:1px solid rgba(57,216,232,.35)}
+.taj-products-product-mark{background:linear-gradient(145deg,var(--surface-black),#087F55);border:1px solid var(--champagne)}
+.taj-products-fact,.taj-products-price-history{border-color:rgba(57,216,232,.4);background:var(--surface-black)}
+.taj-products-price-row{border-color:rgba(197,205,213,.22)}
+.taj-products-price-row em{color:var(--mint)}
+.taj-products-safety{border-right-color:var(--champagne);background:rgba(216,180,119,.1);color:var(--silver)}
