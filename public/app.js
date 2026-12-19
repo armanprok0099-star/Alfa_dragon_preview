@@ -282,10 +282,10 @@ const MODULE_ART = {
   default:["linear-gradient(145deg,#283344,#8c9aaa)",'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><path d="m48 9 10 26 28 2-22 18 7 28-23-15-23 15 7-28L10 37l28-2z" fill="#e7edf3"/></svg>']
 };
 const MODULE_PHOTOS = {
-  taj:"https://images.unsplash.com/photo-1442512595331-e89e73853f31?auto=format&fit=crop&w=480&h=480&q=78",
-  alfa:"https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=480&h=480&q=78",
-  growth:"https://images.unsplash.com/photo-1501004318641-b39e6451bec6?auto=format&fit=crop&w=480&h=480&q=78",
-  smart:"https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&w=480&h=480&q=78",
+  taj:"https://www.eilles.com/website/_default_upload_bucket/text-media/3695/image-thumb__3695__eilles-text-media-image/ChatGPT%20Image%203.%20M%C3%A4rz%202026%2C%2015_10_41.d4322e4e.png",
+  alfa:"https://miro.medium.com/v2/resize%3Afit%3A1200/1%2APaPbtHkYCbWUqD6HqrTEfg.png",
+  growth:"https://www.engagedheadhunters.com/blog/pe-cfo-featured.webp",
+  smart:"https://miro.medium.com/v2/resize%3Afit%3A1024/1%2Av5kxWz9a5zrNqrT0Tt_40g.jpeg",
   crm:"https://images.unsplash.com/photo-1556761175-b413da4baf72?auto=format&fit=crop&w=480&h=480&q=78",
   history:"https://images.unsplash.com/photo-1450101499163-c8848c66ca85?auto=format&fit=crop&w=480&h=480&q=78",
   newvisit:"https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=480&h=480&q=78",
@@ -954,29 +954,48 @@ function renderModules(module) {
     const pos=rootPositions[i%rootPositions.length];
     satellite.style.setProperty("--orbit-x",pos.x+"%");
     satellite.style.setProperty("--orbit-y",pos.y+"%");
+    satellite.style.position="absolute";
+    satellite.style.left=pos.x+"%";
+    satellite.style.top=pos.y+"%";
+    satellite.style.transform="translate(-50%,-50%) scale(.72)";
+    satellite.style.opacity=".24";
+    satellite.style.animation="none";
   });
 
   const center = makeModuleCircle(module,true);
   center.classList.remove("root-orbit");
   center.classList.add("orbit-center-node");
   center.disabled = true;
+  Object.assign(center.style,{
+    position:"absolute",left:"50%",top:"50%",transform:"translate(-50%,-50%)",
+    width:"clamp(104px,18vw,148px)",height:"clamp(104px,18vw,148px)",
+    opacity:"1",animation:"none",zIndex:"5",pointerEvents:"none"
+  });
   grid.append(center);
 
-  const radius = children.length > 7 ? 42 : children.length > 4 ? 39 : 36;
-  const positions = children.map((_,i)=>{
-    const angle=-Math.PI/2+(Math.PI*2*i/children.length);
-    return {x:50+radius*Math.cos(angle),y:50+radius*Math.sin(angle)};
-  });
+  // Position every child explicitly in the selected module's own orbit.
+  // Do not rely on the legacy root-orbit animation/transform cascade here:
+  // it could override the coordinates on narrow Android viewports.
+  const radiusX = children.length > 7 ? 42 : children.length > 4 ? 39 : 36;
+  const radiusY = children.length > 7 ? 38 : children.length > 4 ? 36 : 34;
   children.forEach((child,i)=>{
+    const angle=-Math.PI/2+(Math.PI*2*i/children.length);
+    const x=50+radiusX*Math.cos(angle), y=50+radiusY*Math.sin(angle);
     const button = makeModuleCircle(child,false);
     button.dataset.moduleKey = child.module_key;
-    if(children.length>4){button.style.width="clamp(72px,12vw,92px)";button.style.height="clamp(72px,12vw,92px)";}
+    if(children.length>4){button.style.width="clamp(68px,18vw,92px)";button.style.height="clamp(68px,18vw,92px)";}
+    Object.assign(button.style,{
+      position:"absolute",left:x+"%",top:y+"%",
+      transform:"translate(-50%,-50%)",opacity:"1",
+      animation:"none",zIndex:"3"
+    });
+    button.style.setProperty("--orbit-x",x+"%");
+    button.style.setProperty("--orbit-y",y+"%");
     button.addEventListener("click",()=>{
       const hasChildren = state.modules.some(m=>m.parent_key===child.module_key&&m.is_enabled);
       if (hasChildren) moveSelectedToCenter(button,()=>renderModules(child)); else openModule(child);
     });
     grid.append(button);
-    animateOrbitIn(button,positions[i].x,positions[i].y,i*55);
   });
   const back = make("button","ghost orbit-nav-back","← بازگشت یک مرحله");
   back.type = "button";
