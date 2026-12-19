@@ -455,6 +455,216 @@ function openMissionCompletion(missionId,title) {
   });
   dialog.append(outcomeWrap,notesWrap,review,preview,message,confirm);overlay.append(dialog);document.body.append(overlay);
 }
+
+const VAPID_PUBLIC_KEY="BBIQzSUjw9wNaAXWcCCKkh41koVmmbNKd7OOqVUDYOa8yt-et9dWRAPW4sCMCSgit0s9LtQjXps97D6E7zKh8D4";
+function getLocalDeviceIdentity(){
+  const key="alfaDragonDeviceIdentity";
+  try{
+    let id=localStorage.getItem(key);
+    if(!id){id=crypto.randomUUID();localStorage.setItem(key,id);}
+    return id;
+  }catch(_){return crypto.randomUUID();}
+}
+function detectDeviceProfile(){
+  const ua=navigator.userAgent||"";
+  const android=/Android/i.test(ua);
+  const standalone=!!(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;
+  const deviceType=android?(standalone?"android_pwa":"android_browser"):(standalone?"desktop_pwa":"desktop_web");
+  const browserName=/Edg\//.test(ua)?"Edge":/Firefox\//.test(ua)?"Firefox":/Chrome\//.test(ua)?"Chrome":/Safari\//.test(ua)?"Safari":"مرورگر دیگر";
+  const deviceModel=navigator.userAgentData?.model||"نامشخص";
+  return {deviceType,browserName,deviceModel,deviceLabel:(android?"Android": "Desktop")+(standalone?" PWA":" Web")+" · "+browserName};
+}
+async function registerCurrentDeviceRecord(orgId,permissionOverride=null,pushEnabled=null){
+  if(!orgId)return null;
+  const {data,error:authError}=await supabase.auth.getUser();
+  if(authError||!data?.user)return null;
+  const identity=getLocalDeviceIdentity(),profile=detectDeviceProfile();
+  const permission=permissionOverride||(typeof Notification!=="undefined"?Notification.permission:"unsupported");
+  let existingPush=false;
+  if(pushEnabled===null&&"serviceWorker" in navigator){
+    try{const registration=await navigator.serviceWorker.ready;existingPush=!!(await registration.pushManager.getSubscription());}catch(_){}
+  }
+  const record={
+    organization_id:orgId,user_id:data.user.id,identity,
+    device_type:profile.deviceType,device_label:profile.deviceLabel,browser_name:profile.browserName,device_model:profile.deviceModel,
+    notification_permission:permission,
+    push_enabled:pushEnabled===null?existingPush:!!pushEnabled,
+    file_picker_supported:typeof window.showOpenFilePicker==="function"||typeof document.createElement("input").files!=="undefined",
+    directory_picker_supported:typeof window.showDirectoryPicker==="function",
+    last_seen_at:new Date().toISOString(),updated_at:new Date().toISOString()
+  };
+  const {error}=await supabase.from("user_devices").upsert(record,{onConflict:"organization_id,user_id,identity"});
+  if(error)throw error;
+  return record;
+}
+function urlBase64ToUint8Array(base64String){
+  const padding="=".repeat((4-base64String.length%4)%4);
+  const base64=(base64String+padding).replace(/-/g,"+").replace(/_/g,"/");
+  const raw=atob(base64);
+  const output=new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++)output[i]=raw.charCodeAt(i);
+  return output;
+}
+async function enablePushForCurrentDevice(orgId,button,message){
+  if(!orgId){message.textContent="سازمان فعال از نشست پیدا نشد؛ فعال‌سازی اعلان متوقف شد.";return;}
+  if(typeof Notification==="undefined"||!("serviceWorker" in navigator)||!("PushManager" in window)){
+    await registerCurrentDeviceRecord(orgId,"unsupported",false).catch(()=>{});
+    message.textContent="این مرورگر اعلان Push را پشتیبانی نمی‌کند؛ اعلان داخل سامانه همچنان فعال است.";return;
+  }
+  button.disabled=true;message.textContent="در انتظار اجازه اعلان سیستم‌عامل…";
+  try{
+    const permission=await Notification.requestPermission();
+    await registerCurrentDeviceRecord(orgId,permission,false);
+    if(permission!=="granted"){
+      message.textContent=permission==="denied"?"اجازه اعلان رد شده است؛ آن را از تنظیمات سایت در مرورگر فعال کن.":"اجازه اعلان هنوز صادر نشده است.";
+      return;
+    }
+    const registration=await navigator.serviceWorker.register("./sw.js");
+    await navigator.serviceWorker.ready;
+    let subscription=await registration.pushManager.getSubscription();
+    if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(VAPID_PUBLIC_KEY)});
+    const profile=detectDeviceProfile();
+    const payload={...subscription.toJSON(),platform:profile.deviceType,device_type:profile.deviceType};
+    const result=await api({action:"push_register",module_key:"taj.crm",organization_id:orgId,identity:getLocalDeviceIdentity(),subscription:payload});
+    if(!result?.saved)throw new Error(result?.error||"ثبت اشتراک اعلان ناموفق بود.");
+    await registerCurrentDeviceRecord(orgId,"granted",true);
+    message.textContent="اعلان این دستگاه فعال و اشتراک Push در حساب ثبت شد.";
+  }catch(error){message.textContent="فعال‌سازی اعلان انجام نشد: "+(error.message||"خطای نامشخص");}
+  finally{button.disabled=false;}
+}
+async function uploadDeviceFiles(orgId,files,message){
+  const {data,error:authError}=await supabase.auth.getUser();
+  if(authError||!data?.user)throw new Error("نشست کاربر معتبر نیست.");
+  const identity=getLocalDeviceIdentity(),uploaded=[];
+  for(const file of files){
+    if(file.size>52428800)throw new Error("حجم فایل "+file.name+" از سقف ۵۰ مگابایت بیشتر است.");
+    const safeName=file.name.replace(/[\\/\\\\?%*:|\"<>]/g,"_").slice(0,160);
+    const path=orgId+"/"+data.user.id+"/"+identity+"/"+Date.now()+"-"+safeName;
+    const {data:stored,error}=await supabase.storage.from("alfa-dragon-user-files").upload(path,file,{upsert:false,contentType:file.type||"application/octet-stream"});
+    if(error)throw error;
+    const {error:metaError}=await supabase.from("user_files").insert({
+      organization_id:orgId,user_id:data.user.id,device_identity:identity,file_name:file.name,
+      object_path:stored.path,mime_type:file.type||null,size_bytes:file.size
+    });
+    if(metaError)throw metaError;
+    uploaded.push(file.name);
+  }
+  await registerCurrentDeviceRecord(orgId).catch(()=>{});
+  message.textContent="فایل‌های انتخاب‌شده به فضای خصوصی حساب منتقل شدند: "+uploaded.length+" مورد.";
+}
+async function chooseAndUploadDeviceFiles(orgId,button,message){
+  if(!orgId){message.textContent="سازمان فعال پیدا نشد؛ بارگذاری متوقف شد.";return;}
+  button.disabled=true;
+  const finish=()=>{button.disabled=false;};
+  const upload=async files=>{
+    if(!files?.length){message.textContent="فایلی انتخاب نشد.";return;}
+    message.textContent="در حال بارگذاری فایل‌های انتخاب‌شده…";
+    await uploadDeviceFiles(orgId,files,message);
+  };
+  try{
+    if(typeof window.showOpenFilePicker==="function"){
+      const handles=await window.showOpenFilePicker({multiple:true});
+      const files=await Promise.all(handles.map(handle=>handle.getFile()));
+      await upload(files);
+    }else{
+      const input=document.createElement("input");input.type="file";input.multiple=true;
+      input.addEventListener("change",async()=>{try{await upload(Array.from(input.files||[]));}catch(error){message.textContent="بارگذاری فایل ناموفق بود: "+(error.message||"خطا");}finally{finish();}},{once:true});
+      input.click();return;
+    }
+  }catch(error){
+    if(error.name==="AbortError")message.textContent="انتخاب فایل لغو شد.";
+    else message.textContent="دسترسی یا بارگذاری فایل ناموفق بود: "+(error.message||"خطا");
+  }finally{finish();}
+}
+async function renderDeviceManagementPanel(list,orgId){
+  const panel=make("section","mission-hub-devices");
+  panel.append(make("h3","","دستگاه‌ها و فایل‌های حساب"));
+  panel.append(make("p","mission-hub-muted","دسترسی‌ها برای هر مرورگر و دستگاه جدا ثبت می‌شوند؛ مرورگر فقط فایل‌هایی را می‌بیند که خودت انتخاب می‌کنی."));
+  if(!orgId){panel.append(make("p","mission-hub-warning","سازمان فعال یکتا پیدا نشد؛ فهرست دستگاه‌ها بارگذاری نشد."));list.append(panel);return;}
+  try{
+    const [{data:devices,error:deviceError},{data:files,error:fileError},{data:documents,error:documentError}]=await Promise.all([
+      supabase.from("user_devices").select("identity,device_type,device_label,device_model,browser_name,notification_permission,push_enabled,last_seen_at").eq("organization_id",orgId).order("last_seen_at",{ascending:false}).limit(20),
+      supabase.from("user_files").select("id,file_name,object_path,mime_type,size_bytes,uploaded_at").eq("organization_id",orgId).order("uploaded_at",{ascending:false}).limit(10),
+      supabase.from("generated_documents").select("id,file_name,status,created_at,record_type").eq("organization_id",orgId).order("created_at",{ascending:false}).limit(15)
+    ]);
+    if(deviceError)throw deviceError;
+    const deviceList=make("div","mission-hub-device-list");
+    (devices||[]).forEach(device=>{
+      const row=make("div","mission-hub-device-row");
+      row.append(make("strong","",device.device_label||device.device_type),make("span","",device.device_model||device.browser_name||"مدل نامشخص"));
+      row.append(make("small","", "اعلان: "+device.notification_permission+" • Push: "+(device.push_enabled?"فعال":"غیرفعال")+" • انتخاب فایل: "+(device.file_picker_supported?"پشتیبانی می‌شود":"محدود")+" • انتخاب پوشه: "+(device.directory_picker_supported?"پشتیبانی می‌شود":"ندارد")+" • "+formatPersianDate(device.last_seen_at,true)));
+      deviceList.append(row);
+    });
+    if(!(devices||[]).length)deviceList.append(make("p","mission-hub-muted","هنوز دستگاهی در این حساب ثبت نشده است."));
+    panel.append(deviceList);
+    const fileHead=make("h4","","فایل‌های بارگذاری‌شده");
+    panel.append(fileHead);
+    if(fileError)throw fileError;
+    (files||[]).forEach(file=>{
+      const row=make("div","mission-hub-file-row");
+      row.append(make("span","",file.file_name+" · "+new Intl.NumberFormat("fa-IR").format(Math.round(file.size_bytes/1024))+" KB"));
+      const download=make("button","ghost","دانلود");download.type="button";
+      download.addEventListener("click",async()=>{
+        download.disabled=true;
+        try{
+          const {data,error}=await supabase.storage.from("alfa-dragon-user-files").createSignedUrl(file.object_path,900);
+          if(error)throw error;
+          const link=document.createElement("a");link.href=data.signedUrl;link.target="_blank";link.rel="noopener";link.download=file.file_name;document.body.append(link);link.click();link.remove();
+        }catch(error){showMessage("دانلود فایل ناموفق بود: "+error.message);}
+        finally{download.disabled=false;}
+      });
+      row.append(download);panel.append(row);
+    });
+    if(!(files||[]).length)panel.append(make("p","mission-hub-muted","هنوز فایلی بارگذاری نشده است."));
+    panel.append(make("h4","","PDF های ذخیره‌شده در حساب"));
+    if(documentError)throw documentError;
+    (documents||[]).forEach(doc=>{
+      const row=make("div","mission-hub-file-row");
+      row.append(make("span","",doc.file_name+" • "+(doc.status==="ready"?"آماده دانلود":doc.status==="pending"?"در صف تولید":"ناموفق")+" • "+formatPersianDate(doc.created_at,true)));
+      const download=make("button","ghost",doc.status==="ready"?"دانلود":"در انتظار");download.type="button";download.disabled=doc.status!=="ready";
+      download.addEventListener("click",async()=>{
+        download.disabled=true;
+        try{
+          const {data,error}=await supabase.functions.invoke("taj-pdf-worker",{body:{action:"signed_url",document_id:doc.id}});
+          if(error)throw error;
+          if(!data?.signed_url)throw new Error(data?.error||"لینک امن دریافت نشد.");
+          const link=document.createElement("a");link.href=data.signed_url;link.target="_blank";link.rel="noopener";link.download=doc.file_name;document.body.append(link);link.click();link.remove();
+        }catch(error){showMessage("دانلود PDF ناموفق بود: "+(error.message||"خطا"));}
+        finally{download.disabled=false;}
+      });
+      row.append(download);panel.append(row);
+    });
+    if(!(documents||[]).length)panel.append(make("p","mission-hub-muted","هنوز گزارش PDF ذخیره‌شده‌ای وجود ندارد."));
+    const {data:authData}=await supabase.auth.getUser();
+    if(authData?.user){
+      const {data:membership}=await supabase.from("organization_members").select("role").eq("organization_id",orgId).eq("user_id",authData.user.id).maybeSingle();
+      if(membership?.role==="owner"){
+        panel.append(make("h4","","دسترسی همکار"));
+        const inviteButton=make("button","ghost section-pdf-button","ارسال دعوت‌نامه حساب TAJ همکار");inviteButton.type="button";
+        const inviteMessage=make("p","data-meta section-pdf-message","");
+        inviteButton.addEventListener("click",async()=>{
+          inviteButton.disabled=true;inviteMessage.textContent="در حال بررسی مالکیت و ارسال دعوت‌نامه…";
+          try{
+            const {data,error}=await supabase.functions.invoke("alfa-taj-operator-invite",{body:{}});
+            if(error)throw error;
+            inviteMessage.textContent=data?.message||"درخواست دعوت ثبت شد.";
+          }catch(error){inviteMessage.textContent="دعوت همکار انجام نشد: "+(error.message||"خطا");}
+          finally{inviteButton.disabled=false;}
+        });
+        panel.append(inviteButton,inviteMessage);
+      }
+    }
+  }catch(error){panel.append(make("p","mission-hub-warning","خواندن دستگاه‌ها، فایل‌ها یا گزارش‌ها ناموفق بود: "+(error.message||"خطا")));}
+  list.append(panel);
+}
+async function registerCurrentDeviceForActiveOrganizations(){
+  try{
+    const {data,error}=await supabase.auth.getUser();
+    if(error||!data?.user)return;
+    const {data:members}=await supabase.from("organization_members").select("organization_id").eq("user_id",data.user.id).eq("status","active");
+    for(const member of members||[])await registerCurrentDeviceRecord(member.organization_id).catch(()=>{});
+  }catch(_){}
+}
 function missionHubDateEnd(value) {
   if(!value) return null;
   const raw=String(value);
@@ -469,9 +679,12 @@ function missionHubStatus(row,kind,deadline) {
   if(kind==="alfa_followups" && row.outcome) return "completed";
   if(row.status==="completed" || row.status==="accepted") return "completed";
   if(row.status==="cancelled") return "cancelled";
+  if(deadline && deadline.getTime()<Date.now()) return Date.now()-deadline.getTime()>=21600000 ? "escalated" : "overdue";
   if(row.status==="needs_followup") return "needs_followup";
   if(row.status==="awaiting_review") return "awaiting_review";
-  if(deadline && deadline.getTime()<Date.now()) return "overdue";
+  const plannedStart=row.planned_start_at?new Date(row.planned_start_at):null;
+  if(plannedStart&&!Number.isNaN(plannedStart.getTime())&&plannedStart.getTime()>Date.now())
+    return plannedStart.getTime()-Date.now()<=1800000 ? "due_soon" : "upcoming";
   return row.status==="in_progress" ? "in_progress" : "planned";
 }
 function missionHubRemaining(end) {
@@ -486,6 +699,7 @@ function missionHubRemaining(end) {
 function closeMissionHub() {
   const overlay=document.querySelector(".mission-hub-overlay");
   if(overlay?._ticker) clearInterval(overlay._ticker);
+  if(overlay?._channel) supabase.removeChannel(overlay._channel).catch(()=>{});
   overlay?.remove();
   document.body.classList.remove("alfa-modal-open");
 }
@@ -502,7 +716,16 @@ async function openMissionHub(kind="missions") {
   const toolbar=make("div","mission-hub-toolbar");
   const refresh=make("button","ghost","تازه‌سازی");refresh.type="button";
   const statusLine=make("p","mission-hub-muted","در حال دریافت داده‌های مجاز با نشست کاربر…");
-  toolbar.append(refresh);dialog.append(toolbar,statusLine);
+  toolbar.append(refresh);
+  let pushButton=null,fileButton=null;
+  if(kind==="alerts"){
+    pushButton=make("button","ghost","فعال‌سازی اعلان این دستگاه");pushButton.type="button";
+    fileButton=make("button","ghost","انتخاب فایل از گوشی / دستگاه");fileButton.type="button";
+    toolbar.append(pushButton,fileButton);
+    pushButton.addEventListener("click",()=>enablePushForCurrentDevice(overlay.dataset.organizationId,pushButton,statusLine));
+    fileButton.addEventListener("click",()=>chooseAndUploadDeviceFiles(overlay.dataset.organizationId,fileButton,statusLine));
+  }
+  dialog.append(toolbar,statusLine);
   const list=make("div","mission-hub-list");dialog.append(list);
   overlay.append(dialog);document.body.append(overlay);document.body.classList.add("alfa-modal-open");
   const render=async()=>{
@@ -510,8 +733,8 @@ async function openMissionHub(kind="missions") {
     const isTaj=state.accessProfile==="taj_operator";
     const moduleKey=isTaj?"taj.missions":"smart";
     const tables=isTaj
-      ? ["operational_missions","daily_missions","customer_followups","mission_stops","followup_notifications","notifications"]
-      : ["operational_missions","daily_missions","customer_followups","growth_learning_mission_progress","growth_actions","daily_tasks","alfa_followups","notifications"];
+      ? ["organizations","operational_missions","daily_missions","customer_followups","mission_stops","followup_notifications","notifications","invoices","product_price_versions"]
+      : ["organizations","operational_missions","daily_missions","customer_followups","growth_learning_missions","growth_learning_mission_progress","growth_actions","daily_tasks","growth_days","growth_goals","growth_habits","growth_learning_sessions","growth_workouts","alfa_followups","alfa_accounts","alfa_opportunities","alfa_proposals","alfa_supplier_quotes","alfa_contracts","invoices","product_price_versions","notifications"];
     const results=await Promise.all(tables.map(async table=>{
       try{return {table,result:await api({action:"read",module_key:moduleKey,table,limit:100,offset:0})};}
       catch(error){return {table,error:error.message||"خطای خواندن"};}
@@ -519,29 +742,52 @@ async function openMissionHub(kind="missions") {
     if(!document.body.contains(overlay)) return;
     const errors=results.filter(x=>x.error);
     const getRows=table=>results.find(x=>x.table===table)?.result?.rows||[];
+    const orgRows=getRows("organizations");
+    const orgId=orgRows.length===1?orgRows[0].id:"";
+    overlay.dataset.organizationId=orgId;
+    if(orgId)await registerCurrentDeviceRecord(orgId).catch(()=>{});
     const missions=[];
     const push=(table,module,title,description,when,row)=>{
       const end=missionHubDateEnd(when);if(!end)return;
       const status=missionHubStatus(row,table,end);
       missions.push({table,module,title:title||"بدون عنوان",description:description||"",end,status,row});
     };
+    const linkedSources=new Set(getRows("operational_missions").filter(r=>r.source_record_type&&r.source_record_id).map(r=>r.source_record_type+":"+r.source_record_id));
+    const isLinked=(type,row)=>linkedSources.has(type+":"+row.id);
     getRows("operational_missions").forEach(r=>{
       const moduleLabel=({taj:"TAJ",alfa:"ALFA",growth:"GROWTH"})[r.source_module]||"نامشخص";
       push("operational_missions",moduleLabel,r.title,r.description,r.deadline_at,r);
     });
-    getRows("daily_missions").forEach(r=>push("daily_missions","TAJ","مأموریت ویزیت روزانه"+(r.territory_name_snapshot?" — "+r.territory_name_snapshot:""),r.route_notes,r.mission_date,r));
-    getRows("customer_followups").forEach(r=>push("customer_followups","TAJ",r.title,r.details,r.due_at,r));
-    getRows("growth_learning_mission_progress").forEach(r=>push("growth_learning_mission_progress","GROWTH",r.title,r.expected_result,r.deadline_on,r));
-    getRows("growth_actions").forEach(r=>push("growth_actions","GROWTH",r.title,r.details,r.scheduled_at,r));
-    getRows("daily_tasks").forEach(r=>push("daily_tasks","GROWTH",r.title,r.description,r.task_date,r));
-    getRows("alfa_followups").forEach(r=>push("alfa_followups","ALFA",r.next_action||"پیگیری حساب",r.commitment||r.outcome,r.next_action_at,r));
+    getRows("daily_missions").forEach(r=>{if(!isLinked("daily_missions",r))push("daily_missions","TAJ","مأموریت ویزیت روزانه"+(r.territory_name_snapshot?" — "+r.territory_name_snapshot:""),r.route_notes,r.mission_date,r);});
+    getRows("customer_followups").forEach(r=>{if(!isLinked("customer_followups",r))push("customer_followups","TAJ",r.title,r.details,r.due_at,r);});
+    getRows("growth_learning_mission_progress").forEach(r=>{if(!isLinked("growth_learning_missions",r))push("growth_learning_mission_progress","GROWTH",r.title,r.expected_result,r.deadline_on,r);});
+    getRows("growth_actions").forEach(r=>{if(!isLinked("growth_actions",r))push("growth_actions","GROWTH",r.title,r.details,r.scheduled_at,r);});
+    getRows("daily_tasks").forEach(r=>{if(!isLinked("daily_tasks",r))push("daily_tasks","GROWTH",r.title,r.description,r.task_date,r);});
+    getRows("alfa_followups").forEach(r=>{if(!isLinked("alfa_followups",r))push("alfa_followups","ALFA",r.next_action||"پیگیری حساب",r.commitment||r.outcome,r.next_action_at,r);});
+    getRows("alfa_accounts").forEach(r=>{if(!isLinked("alfa_accounts",r))push("alfa_accounts","ALFA","اقدام بعدی حساب: "+(r.account_name||"حساب"),r.notes,r.next_action_at,r);});
+    getRows("alfa_opportunities").forEach(r=>{if(!isLinked("alfa_opportunities",r))push("alfa_opportunities","ALFA",r.title,r.next_step,r.next_action_at||r.expected_decision_date,r);});
+    getRows("alfa_proposals").forEach(r=>{if(!isLinked("alfa_proposals",r))push("alfa_proposals","ALFA","پایان اعتبار پیشنهاد: "+(r.proposal_code||r.title||"پیشنهاد"),r.notes,r.validity_until,r);});
+    getRows("alfa_supplier_quotes").forEach(r=>{if(!isLinked("alfa_supplier_quotes",r))push("alfa_supplier_quotes","ALFA","پایان اعتبار استعلام: "+(r.product_or_service||"استعلام"),r.notes,r.quote_valid_until,r);});
+    getRows("alfa_contracts").forEach(r=>{if(!isLinked("alfa_contracts",r))push("alfa_contracts","ALFA","پایان قرارداد: "+(r.contract_title||r.contract_code||"قرارداد"),r.owner_notes,r.ends_at,r);});
+    getRows("invoices").forEach(r=>{if(!isLinked("invoices",r))push("invoices","TAJ","تحویل فاکتور شماره "+(r.invoice_number||""),r.notes,r.delivery_date,r);});
+    getRows("product_price_versions").forEach(r=>{if(!isLinked("product_price_versions",r))push("product_price_versions","TAJ","پایان اعتبار قیمت محصول",r.price_label,r.effective_to,r);});
+    getRows("growth_days").forEach(r=>{if(!isLinked("growth_days",r))push("growth_days","GROWTH",r.title||"روز برنامه رشد",r.reflection,r.growth_date,r);});
+    getRows("growth_goals").forEach(r=>{if(!isLinked("growth_goals",r))push("growth_goals","GROWTH",r.title||"هدف رشد",r.description,r.target_date,r);});
+    getRows("growth_habits").forEach(r=>{if(!isLinked("growth_habits",r))push("growth_habits","GROWTH",r.name||r.title||"عادت",r.description,r.ends_on,r);});
+    getRows("growth_learning_sessions").forEach(r=>{if(!isLinked("growth_learning_sessions",r))push("growth_learning_sessions","GROWTH","جلسه یادگیری: "+(r.skill||r.topic||""),r.outcome,r.session_date,r);});
+    getRows("growth_workouts").forEach(r=>{if(!isLinked("growth_workouts",r))push("growth_workouts","GROWTH","جلسه تمرین: "+(r.workout_type||""),r.result_text,r.workout_date,r);});
     missions.sort((a,b)=>a.end-b.end);
     if(kind==="alerts"){
       const notices=getRows("notifications");
       const followupNotices=getRows("followup_notifications");
       const alertItems=notices.filter(n=>!n.is_dismissed).map(n=>({title:n.title,body:n.body,when:n.scheduled_at||n.created_at,read:n.is_read,type:n.notification_type}));
       followupNotices.filter(n=>n.status!=="delivered"&&n.status!=="dismissed").forEach(n=>alertItems.push({title:"یادآور پیگیری تاج",body:n.payload?.title||n.payload?.body||"پیگیری زمان‌بندی‌شده",when:n.scheduled_for,read:false,type:n.status}));
-      missions.filter(m=>m.status==="overdue"||m.status==="planned").forEach(m=>alertItems.push({title:m.title,body:m.module+" • "+(m.status==="overdue"?"موعد گذشته":"موعد پیش‌رو"),when:m.end.toISOString(),read:false,type:m.status}));
+      missions.forEach(m=>{
+        if(["overdue","escalated","planned"].includes(m.status))alertItems.push({title:m.title,body:m.module+" • "+(m.status==="escalated"?"بیش از ۶ ساعت معوق":m.status==="overdue"?"موعد گذشته":"موعد پایان پیش‌رو"),when:m.end.toISOString(),read:false,type:m.status});
+        const start=m.row.planned_start_at?new Date(m.row.planned_start_at):null;
+        if(start&&!Number.isNaN(start.getTime())&&start.getTime()>Date.now()&&start.getTime()-Date.now()<=86400000)
+          alertItems.push({title:"شروع نزدیک مأموریت: "+m.title,body:m.module+" • زمان شروع برنامه‌ریزی‌شده",when:start.toISOString(),read:false,type:"upcoming_start"});
+      });
       alertItems.sort((a,b)=>new Date(a.when||0)-new Date(b.when||0));
       if(!alertItems.length) list.append(make("div","mission-hub-empty","در داده‌های قابل‌دسترسی اعلان فعالی وجود ندارد."));
       alertItems.forEach(n=>{
@@ -551,6 +797,7 @@ async function openMissionHub(kind="missions") {
         list.append(card);
       });
       statusLine.textContent="اعلان‌های ذخیره‌شده: "+new Intl.NumberFormat("fa-IR").format(notices.length)+" • موعدهای قابل‌تشخیص: "+new Intl.NumberFormat("fa-IR").format(missions.length);
+      await renderDeviceManagementPanel(list,orgId);
     } else {
       const counts={TAJ:0,ALFA:0,GROWTH:0,SMART:0};missions.forEach(m=>counts[m.module]=(counts[m.module]||0)+1);
       const summary=make("div","mission-hub-summary");
@@ -575,17 +822,20 @@ async function openMissionHub(kind="missions") {
         if(m.description)card.append(make("p","mission-hub-description",m.description));
         const meta=make("div","mission-hub-meta");
         meta.append(make("span","","موعد: "+formatPersianDate(m.end.toISOString(),true)));
-        const statusLabel=m.status==="completed"?"تکمیل‌شده":m.status==="cancelled"?"لغوشده":m.status==="overdue"?"گذشته از موعد":m.status==="in_progress"?"در حال اجرا":m.status==="needs_followup"?"نیازمند پیگیری":m.status==="awaiting_review"?"منتظر بررسی":"برنامه‌ریزی‌شده";
-        meta.append(make("span","mission-hub-status "+(m.status==="overdue"?"is-overdue":m.status==="completed"?"is-complete":""),statusLabel));
+        const statusLabel=m.status==="completed"?"تکمیل‌شده":m.status==="cancelled"?"لغوشده":m.status==="escalated"?"معوق بیش از ۶ ساعت":m.status==="overdue"?"گذشته از موعد":m.status==="due_soon"?"شروع نزدیک است":m.status==="upcoming"?"شروع برنامه‌ریزی‌شده":m.status==="in_progress"?"در حال اجرا":m.status==="needs_followup"?"نیازمند پیگیری":m.status==="awaiting_review"?"منتظر تأیید نتیجه":"برنامه‌ریزی‌شده";
+        const statusIcon=m.status==="completed"?"✓":m.status==="escalated"?"⚠":m.status==="overdue"?"!":m.status==="due_soon"?"⏱":m.status==="upcoming"?"◷":"○";
+        meta.append(make("span","mission-hub-status "+(["overdue","escalated"].includes(m.status)?"is-overdue":m.status==="completed"?"is-complete":["due_soon","upcoming"].includes(m.status)?"is-due-soon":""),statusIcon+" "+statusLabel));
         card.append(meta);
         const timer=make("div","mission-hub-timer");timer.textContent=missionHubRemaining(m.end);
         const bar=make("div","mission-hub-track");const fill=make("span","mission-hub-fill");
-        const startRaw=m.row.starts_on||m.row.created_at||m.row.scheduled_at||m.row.interaction_at;
+        const plannedStart=m.row.planned_start_at?new Date(m.row.planned_start_at):null;
+        if(plannedStart&&!Number.isNaN(plannedStart.getTime())&&plannedStart.getTime()>Date.now())card.append(make("div","mission-hub-start-countdown","شروع: "+missionHubRemaining(plannedStart)));
+        const startRaw=m.row.planned_start_at||m.row.started_at||m.row.created_at||m.row.scheduled_at||m.row.interaction_at;
         const start=startRaw?new Date(startRaw):null;
         const total=start&&!Number.isNaN(start.getTime())?m.end.getTime()-start.getTime():0;
         card.dataset.start=start&&!Number.isNaN(start.getTime())?start.toISOString():"";
         card.dataset.total=String(total);
-        if(total>0){const pct=Math.max(0,Math.min(100,(Date.now()-start.getTime())/total*100));fill.style.width=pct+"%";}
+        if(total>0){const pct=Math.max(0,Math.min(100,(m.end.getTime()-Date.now())/total*100));fill.style.width=pct+"%";}
         else fill.style.width=m.status==="completed"?"100%":"0%";
         bar.append(fill);card.append(timer,bar);list.append(card);
       });
@@ -596,6 +846,16 @@ async function openMissionHub(kind="missions") {
   };
   refresh.addEventListener("click",render);
   await render();
+  const liveOrgId=overlay.dataset.organizationId;
+  if(liveOrgId&&typeof supabase.channel==="function"){
+    overlay._channel=supabase.channel("mission-hub-live-"+liveOrgId)
+      .on("postgres_changes",{event:"*",schema:"public",table:"operational_missions",filter:"organization_id=eq."+liveOrgId},()=>render())
+      .on("postgres_changes",{event:"*",schema:"public",table:"notifications",filter:"organization_id=eq."+liveOrgId},()=>render())
+      .subscribe(channelStatus=>{
+        if(channelStatus==="SUBSCRIBED")statusLine.textContent+=" • به‌روزرسانی زنده فعال";
+        else if(channelStatus==="CHANNEL_ERROR"||channelStatus==="TIMED_OUT")statusLine.textContent+=" • اتصال زنده برقرار نشد؛ تازه‌سازی دستی در دسترس است.";
+      });
+  }
   overlay._ticker=setInterval(()=>{
     overlay.querySelectorAll(".mission-hub-card[data-deadline]").forEach(card=>{
       const timer=card.querySelector(".mission-hub-timer");
@@ -603,7 +863,7 @@ async function openMissionHub(kind="missions") {
       const fill=card.querySelector(".mission-hub-fill");
       const start=card.dataset.start?new Date(card.dataset.start):null;
       const total=Number(card.dataset.total||0);
-      if(fill&&start&&total>0)fill.style.width=Math.max(0,Math.min(100,(Date.now()-start.getTime())/total*100))+"%";
+      if(fill&&start&&total>0)fill.style.width=Math.max(0,Math.min(100,(new Date(card.dataset.deadline).getTime()-Date.now())/total*100))+"%";
     });
   },1000);
 }
@@ -641,7 +901,7 @@ function showRootChoices() {
   missionAction.append(make("small","","مأموریت‌ها"));
   missionAction.addEventListener("click",()=>openMissionHub("missions"));
   missionAction.style.left="17%";missionAction.style.top="18%";
-  const alertAction=make("button","dashboard-action-circle dashboard-action-alerts","♧");
+  const alertAction=make("button","dashboard-action-circle dashboard-action-alerts","🔔");
   alertAction.type="button";alertAction.setAttribute("aria-label","مرکز اعلان‌ها");
   alertAction.append(make("small","","اعلان‌ها"));
   alertAction.addEventListener("click",()=>openMissionHub("alerts"));
@@ -784,6 +1044,70 @@ function createOperationalEditor(card,module,tableName,row,allResults){
   panel.append(form);card.append(panel);panel.scrollIntoView({behavior:"smooth",block:"center"});
 }
 
+const PDF_SECTION_TABLES=new Set([
+  "cafes","customer_contacts","customer_followups","daily_missions","mission_stops","visit_reports","territories",
+  "products","product_price_versions","invoices","invoice_items","daily_operation_reports",
+  "alfa_accounts","alfa_opportunities","alfa_requirements","alfa_evidence","alfa_suppliers","alfa_supplier_quotes","alfa_proposals","alfa_contracts","alfa_followups","alfa_pipeline_summary",
+  "growth_goals","growth_days","growth_actions","daily_tasks","growth_habits","growth_habit_logs","growth_health_logs","growth_workouts","growth_finance_entries","growth_learning_sessions","growth_learning_missions","growth_learning_mission_steps","growth_learning_mission_progress",
+  "operational_missions","mission_requirements","notifications","operation_events","activity_logs",
+  "alfa_priority_accounts","alfa_strategy_settings","followup_notifications","growth_goals","growth_habit_logs","growth_habits","growth_health_logs",
+  "invoice_items","mission_stops","territory_neighborhoods"
+]);
+async function generateSectionPdf(module,tableName,organizationId,button,message) {
+  button.disabled=true;
+  const previous=button.textContent;
+  try {
+    let documentId=button.dataset.documentId||"";
+    if(!documentId) {
+      message.textContent="در حال ساخت گزارش از ردیف‌های قابل‌دسترسی با RLS…";
+      const moduleKey=String(module.module_key||"").split(".")[0];
+      const {data,error}=await supabase.rpc("request_pdf_section_report",{
+        p_organization_id:organizationId,
+        p_table_name:tableName,
+        p_title:"گزارش "+(module.title||moduleKey)+" — "+tableName,
+        p_module:String(module.module_key||moduleKey),
+        p_confirm:true
+      });
+      if(error)throw error;
+      documentId=data?.document_id;
+      if(!documentId)throw new Error("شناسه سند PDF برنگشت.");
+      button.dataset.documentId=documentId;
+    }
+    let doc=null;
+    for(let attempt=0;attempt<18;attempt++) {
+      const {data,error}=await supabase.from("generated_documents").select("id,status,error_message,file_name").eq("id",documentId).maybeSingle();
+      if(error)throw error;
+      doc=data;
+      if(doc?.status==="ready")break;
+      if(doc?.status==="failed")throw new Error(doc.error_message||"تولید PDF ناموفق بود.");
+      message.textContent="گزارش در حال تولید است؛ وضعیت: "+(doc?.status||"در صف")+"…";
+      await new Promise(resolve=>setTimeout(resolve,1000));
+    }
+    if(!doc||doc.status!=="ready") {
+      message.textContent="گزارش در صف تولید باقی مانده است. با همین دکمه می‌توانی وضعیت را دوباره بررسی کنی.";
+      button.textContent="بررسی / دانلود PDF";
+      button.disabled=false;
+      return;
+    }
+    const {data:signed,error:signedError}=await supabase.functions.invoke("taj-pdf-worker",{
+      body:{action:"signed_url",document_id:documentId}
+    });
+    if(signedError)throw signedError;
+    if(!signed?.signed_url)throw new Error(signed?.error||"لینک امن دانلود دریافت نشد.");
+    const link=document.createElement("a");
+    link.href=signed.signed_url;link.target="_blank";link.rel="noopener";link.download=doc.file_name||"report.pdf";
+    document.body.append(link);link.click();link.remove();
+    message.textContent="PDF تولید شد، در فضای خصوصی سازمان ذخیره شد و دانلود آن آغاز شد.";
+    button.textContent="ساخت PDF جدید";
+    delete button.dataset.documentId;
+  } catch(error) {
+    message.textContent="ساخت یا دانلود PDF ناموفق بود: "+(error.message||"خطای نامشخص");
+    button.textContent=previous;
+    delete button.dataset.documentId;
+  } finally {
+    button.disabled=false;
+  }
+}
 function renderReadTable(tableName, result, module=null, workflow=null, allResults=[]) {
   const card = make("section", "data-table-card");
   card.dataset.tableName=tableName;
@@ -841,6 +1165,16 @@ function renderReadTable(tableName, result, module=null, workflow=null, allResul
   }
   if ((result.total_count ?? rows.length) > rows.length) {
     card.append(make("p", "data-meta", "برای جلوگیری از بارگذاری حجیم، فعلاً ۵۰ رکورد اول خوانده شده‌اند."));
+  }
+  if(module && rows.length && PDF_SECTION_TABLES.has(tableName)){
+    const orgIds=[...new Set(rows.map(row=>row.organization_id).filter(Boolean))];
+    if(orgIds.length===1){
+      const exportButton=make("button","ghost section-pdf-button","ساخت PDF و ذخیره در حساب");
+      exportButton.type="button";
+      const exportMessage=make("p","data-meta section-pdf-message","");
+      exportButton.addEventListener("click",()=>generateSectionPdf(module,tableName,orgIds[0],exportButton,exportMessage));
+      card.append(exportButton,exportMessage);
+    }
   }
   return card;
 }
@@ -911,6 +1245,15 @@ function createCrmWorkspace(content, module, results) {
   history.append(historyHead);
   const historyBody = make("div","crm-history-body");
   history.append(historyBody);
+  const historyPdfExports=make("div","crm-pdf-exports");
+  historyPdfExports.append(make("h5","","خروجی و بایگانی PDF"));
+  [["visit_reports","گزارش‌های ویزیت"],["cafes","پرونده مشتریان"],["customer_contacts","مخاطبان مشتریان"],["customer_followups","پیگیری‌های مشتریان"]].forEach(([tableName,label])=>{
+    const button=make("button","ghost section-pdf-button","ساخت PDF: "+label);button.type="button";
+    const note=make("p","data-meta section-pdf-message","");
+    button.addEventListener("click",()=>generateSectionPdf(module,tableName,orgId,button,note));
+    historyPdfExports.append(button,note);
+  });
+  history.append(historyPdfExports);
   const jalali = value => {
     if(!value) return {year:"نامشخص",month:"تاریخ نامشخص",day:"نامشخص",label:"تاریخ نامشخص"};
     const d=new Date(value);
@@ -1634,7 +1977,7 @@ const OPERATIONAL_FORMS = {
     ["allocated_minutes","مدت تخصیص‌یافته (دقیقه)","number",true],
     ["required_items","موارد موردنیاز","textarea"],["expected_achievements","خروجی مورد انتظار","textarea"],
     ["status","وضعیت اولیه","select",true,[["planned","برنامه‌ریزی‌شده"],["in_progress","در حال اجرا"]]],
-    ["started_at","زمان شروع","datetime-local"],["deadline_at","مهلت پایان","datetime-local",true]
+    ["planned_start_at","زمان برنامه‌ریزی‌شده شروع","datetime-local"],["started_at","زمان واقعی شروع","datetime-local"],["deadline_at","مهلت پایان","datetime-local",true]
   ]},
   invoice_items:{title:"افزودن ردیف به فاکتور",fields:[
     ["invoice_id","فاکتور","relation",true,"invoices","invoice_number"],["product_id","محصول","relation",false,"products","name"],["product_name_snapshot","نام محصول","text",true],["quantity","مقدار","number",true],["unit","واحد","text",true],["unit_price","قیمت واحد","number",true],["sort_order","ترتیب","number"]
@@ -2312,6 +2655,18 @@ function renderOperationalCockpit(content,module,workflow,results){
     actions.append(b);
   });
   section.append(actions);
+  const pdfGroup=make("div","domain-cockpit-pdf");
+  cfg.metrics.forEach(([table,label])=>{
+    const sourceRows=rows[table]||[];
+    const orgId=sourceRows.find(row=>row.organization_id)?.organization_id;
+    if(orgId&&sourceRows.length&&PDF_SECTION_TABLES.has(table)){
+      const exportButton=make("button","ghost section-pdf-button","PDF شاخص: "+label);exportButton.type="button";
+      const note=make("p","data-meta section-pdf-message","");
+      exportButton.addEventListener("click",()=>generateSectionPdf(module,table,orgId,exportButton,note));
+      pdfGroup.append(exportButton,note);
+    }
+  });
+  if(pdfGroup.childElementCount)section.append(pdfGroup);
   const rules=workflow.specialized_flow?.validation_rules||[];
   if(rules.length){
     const checks=make("div","domain-cockpit-guards");
@@ -2499,7 +2854,7 @@ async function openModule(module) {
     if(!rendered) for(const item of results) content.append(renderReadTable(item.table,item.result,module,workflow,results));
     else for(const item of results) if(item.table!=="organizations") content.append(renderReadTable(item.table,item.result,module,workflow,results));
   }
-  else for (const item of results) content.append(renderReadTable(item.table, item.result));
+  else for (const item of results) content.append(renderReadTable(item.table, item.result,module,workflow,results));
   if (errorCount) showMessage("برخی جداول با محدودیت دسترسی یا خطای خواندن مواجه شدند؛ خطاها جداگانه مشخص شده‌اند.");
   else showMessage("");
 }
@@ -2519,6 +2874,7 @@ async function loadDashboard() {
   const validRoots = roots.length === expectedVisibleRoots.length && expectedVisibleRoots.every(k => roots.includes(k));
   if (!validRoots) throw new Error("ساختار ریشه با چهار ماژول TAJ، ALFA، GROWTH و SMART تطبیق ندارد.");
   renderRoots();
+  registerCurrentDeviceForActiveOrganizations().catch(()=>{});
   const checks = result.table_checks || [];
   const knownStatuses = new Set(["ok", "empty", "rls_filtered", "rls_filtered_empty"]);
   const tableErrors = checks.filter(t => !knownStatuses.has(t.status));
