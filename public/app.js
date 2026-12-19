@@ -617,6 +617,7 @@ function showRootChoices() {
   const displayRoots = [...roots,...lockedRoots].sort((a,b)=>a.sort_order-b.sort_order);
   grid.replaceChildren();
   grid.className = "root-grid orbit-root-grid orbit-level orbit-root-level";
+  grid.style.minHeight = "min(78dvh, 760px)";
   const center = make("div","orbit-center orbit-center-label","ALFA DRAGON");
   grid.append(center);
   const positions = orbitCoordinates(displayRoots.length);
@@ -665,18 +666,30 @@ function renderModules(module) {
   $("app-view").classList.remove("dashboard-root-view");
   $("module-panel").dataset.moduleKey = module.module_key;
   grid.className = "root-grid orbit-root-grid orbit-level orbit-child-level orbit-selected-module-view";
+  grid.style.minHeight = "min(78dvh, 760px)";
   grid.replaceChildren();
 
   // Keep the four root modules visible as small, blurred satellites while the
   // selected module remains central. This preserves the user's place in the
   // dashboard instead of replacing the root navigation with a separate menu.
-  const roots = rootModules();
-  const rootPositions = [{x:13,y:16},{x:87,y:16},{x:87,y:84},{x:13,y:84}];
+  const accessibleRoots = rootModules();
+  const lockedRoots = state.accessProfile === "taj_operator"
+    ? ["alfa","growth","smart"].map((key,index)=>({module_key:key,title:({alfa:"ALFA",growth:"GROWTH",smart:"SMART"})[key],is_enabled:true,sort_order:index+2}))
+    : [];
+  const roots = [...accessibleRoots,...lockedRoots].sort((a,b)=>a.sort_order-b.sort_order);
+  const rootPositions = [{x:10,y:15},{x:90,y:15},{x:90,y:85},{x:10,y:85}];
   roots.filter(root=>root.module_key!==module.module_key).forEach((root,i)=>{
+    const locked = state.accessProfile === "taj_operator" && root.module_key !== "taj";
     const satellite=makeModuleCircle(root,true);
     satellite.classList.add("root-context-satellite");
-    satellite.setAttribute("aria-label",root.title+" — بازگشت به ماژول");
-    satellite.addEventListener("click",()=>renderModules(root));
+    satellite.setAttribute("aria-label",locked ? root.title+" — دسترسی قفل است" : root.title+" — رفتن به ماژول");
+    if (locked) {
+      satellite.disabled=true;
+      satellite.classList.add("module-orbit-locked");
+      satellite.append(make("span","orbit-lock-mark","🔒"));
+    } else {
+      satellite.addEventListener("click",()=>renderModules(root));
+    }
     grid.append(satellite);
     const pos=rootPositions[i%rootPositions.length];
     satellite.style.setProperty("--orbit-x",pos.x+"%");
@@ -2399,9 +2412,8 @@ async function openModule(module) {
     if (parent) renderModules(parent);
     else {
       $("module-panel").classList.add("hidden");
-      document.querySelector(".command-dock")?.classList.remove("hidden");
-      $("root-grid").classList.remove("hidden","selected-root-view","root-focused");
-      $("root-grid").scrollIntoView({ behavior: "smooth", block: "start" });
+      showRootChoices();
+      $("root-grid").scrollIntoView({ behavior: "smooth", block: "center" });
     }
   });
   content.append(backButton);
