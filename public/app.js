@@ -38,6 +38,38 @@ function formatFieldForUi(key,value) {
   if(isDateField(key) && (typeof value==="string" || typeof value==="number")) return formatPersianDate(value);
   return typeof value==="object" ? JSON.stringify(value) : String(value);
 }
+const jalaliInputFormatter = new Intl.DateTimeFormat("en-US-u-ca-persian-nu-latn", {timeZone:"UTC",year:"numeric",month:"2-digit",day:"2-digit"});
+function jalaliInputParts(date) {
+  const parts=Object.fromEntries(jalaliInputFormatter.formatToParts(date).map(x=>[x.type,x.value]));
+  return {year:Number(parts.year),month:Number(parts.month),day:Number(parts.day)};
+}
+function isoToJalaliInput(iso) {
+  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(iso||""))) return "";
+  const d=new Date(iso+"T12:00:00+03:30");
+  if(Number.isNaN(d.getTime())) return "";
+  const parts=new Intl.DateTimeFormat("en-US-u-ca-persian-nu-latn",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(d);
+  const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));
+  return String(p.year).padStart(4,"0")+"/"+String(p.month).padStart(2,"0")+"/"+String(p.day).padStart(2,"0");
+}
+function jalaliInputToIso(value) {
+  const normalized=String(value||"").replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).trim();
+  const match=normalized.match(/^(\\d{4})[\\/.-](\\d{1,2})[\\/.-](\\d{1,2})$/);
+  if(!match) return "";
+  const jy=Number(match[1]), jm=Number(match[2]), jd=Number(match[3]);
+  if(jy<1200||jy>1600||jm<1||jm>12||jd<1||jd>(jm<=6?31:jm<=11?30:30)) return "";
+  const formatter=new Intl.DateTimeFormat("en-US-u-ca-persian-nu-latn",{timeZone:"UTC",year:"numeric",month:"2-digit",day:"2-digit"});
+  const center=jy+621;
+  for(let offset=-1;offset<=1;offset++){
+    const cursor=new Date(Date.UTC(center+offset,0,1));
+    const end=new Date(Date.UTC(center+offset+1,0,1));
+    while(cursor<end){
+      const p=Object.fromEntries(formatter.formatToParts(cursor).map(x=>[x.type,x.value]));
+      if(Number(p.year)===jy&&Number(p.month)===jm&&Number(p.day)===jd) return cursor.toISOString().slice(0,10);
+      cursor.setUTCDate(cursor.getUTCDate()+1);
+    }
+  }
+  return "";
+}
 function make(tag, className, text) {
   const el = document.createElement(tag);
   if (className) el.className = className;
@@ -1616,11 +1648,14 @@ function renderGrowthLearningWorkspace(content,module,results){
   const expectedWrap=make("label","learning-field learning-field-wide");expectedWrap.append(make("span","","نتیجه مورد انتظار"));
   const expected=make("textarea","");expected.rows=3;expected.required=true;expected.placeholder="نتیجه قابل سنجش و خروجی نهایی مورد انتظار";expectedWrap.append(expected);form.append(expectedWrap);
   const dates=make("div","learning-date-grid");
-  const sw=make("label","learning-field");sw.append(make("span","","تاریخ شروع"));const start=make("input","");start.type="date";start.required=true;start.value=tehranDateValue();sw.append(start);
+  const sw=make("label","learning-field");sw.append(make("span","","تاریخ شروع (شمسی)"));const start=make("input","");start.type="text";start.inputMode="numeric";start.placeholder="۱۴۰۵/۰۹/۲۸";start.autocomplete="off";start.required=true;start.value=isoToJalaliInput(tehranDateValue());start.setAttribute("aria-label","تاریخ شروع به تقویم شمسی");sw.append(start);
+  let startIso=jalaliInputToIso(start.value);
+  start.addEventListener("input",()=>{startIso="";start.setCustomValidity("");});
+  start.addEventListener("change",()=>{startIso=jalaliInputToIso(start.value);start.setCustomValidity(startIso?"":"تاریخ شمسی معتبر وارد کن؛ قالب: سال/ماه/روز");});
   const dw=make("label","learning-field");dw.append(make("span","","مدت موردنیاز (روز)"));const duration=make("input","");duration.type="number";duration.min="1";duration.max="3650";duration.required=true;duration.value="14";dw.append(duration);
   const ew=make("div","learning-field learning-end-preview");ew.append(make("span","","تاریخ پایان خودکار"),make("strong","","—"),make("small","","شروع + مدت - یک روز"));
   dates.append(sw,dw,ew);form.append(dates);
-  const isoEnd=()=>{const n=Number(duration.value);if(!start.value||!Number.isInteger(n)||n<1)return "";const d=new Date(start.value+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+n-1);return d.toISOString().slice(0,10);};
+  const isoEnd=()=>{const n=Number(duration.value);if(!startIso||!Number.isInteger(n)||n<1)return "";const d=new Date(startIso+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+n-1);return d.toISOString().slice(0,10);};
   const updateEnd=()=>{ew.querySelector("strong").textContent=jalaliLearningDate(isoEnd());};
   start.addEventListener("change",updateEnd);duration.addEventListener("input",updateEnd);updateEnd();
   const stepsBlock=make("div","learning-steps-builder");stepsBlock.append(make("div","learning-steps-head","مراحل اجرا و معیار پذیرش"),make("p","learning-muted","برای هر مرحله، عنوان و معیار پذیرش مشخص کن. پیشرفت فقط بعد از تأیید مرحله محاسبه می‌شود."));
@@ -1636,7 +1671,8 @@ function renderGrowthLearningWorkspace(content,module,results){
     const draftSteps=stepRows.map(row=>({title:row.children[0].value.trim(),acceptance_criteria:row.children[1].value.trim()}));
     if(!draftSteps.length||draftSteps.some(x=>x.title.length<2||x.acceptance_criteria.length<3)){message.textContent="عنوان و معیار پذیرش تمام مراحل را کامل کن.";return;}
     if(!orgSelect.value){message.textContent="برای ذخیره مأموریت، سازمان قابل‌دسترسی لازم است.";return;}
-    draft={organization_id:orgSelect.value,title:title.value.trim(),skill:skill.value.trim(),current_level:currentLevel.value.trim(),expected_result:expected.value.trim(),starts_on:start.value,duration_days:Number(duration.value),steps:draftSteps};
+    startIso=jalaliInputToIso(start.value);if(!startIso){start.setCustomValidity("تاریخ شمسی معتبر وارد کن؛ قالب: سال/ماه/روز");start.reportValidity();message.textContent="تاریخ شروع را به‌صورت شمسی معتبر وارد کن.";return;}start.setCustomValidity("");
+    draft={organization_id:orgSelect.value,title:title.value.trim(),skill:skill.value.trim(),current_level:currentLevel.value.trim(),expected_result:expected.value.trim(),starts_on:startIso,duration_days:Number(duration.value),steps:draftSteps};
     const iso=isoEnd();
     preview.replaceChildren(make("h3","","پیش‌نمایش مأموریت — هنوز ذخیره نشده"));
     const dl=make("dl","learning-preview-grid");
