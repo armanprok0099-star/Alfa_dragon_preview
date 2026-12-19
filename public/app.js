@@ -418,6 +418,136 @@ function moveSelectedToCenter(source,render) {
   });
 }
 
+
+function missionHubDateEnd(value) {
+  if(!value) return null;
+  const raw=String(value);
+  const dateOnly=/^\d{4}-\d{2}-\d{2}$/.test(raw);
+  const d=new Date(dateOnly ? raw+"T23:59:59+03:30" : raw);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+function missionHubStatus(row,kind,deadline) {
+  if((kind==="daily_tasks" || kind==="growth_actions") && row.is_completed) return "completed";
+  if(kind==="daily_missions" && ["completed","cancelled"].includes(row.status)) return row.status;
+  if(kind==="customer_followups" && row.status==="completed") return "completed";
+  if(kind==="alfa_followups" && row.outcome) return "completed";
+  if(row.status==="completed" || row.status==="accepted") return "completed";
+  if(deadline && deadline.getTime()<Date.now()) return "overdue";
+  return row.status==="in_progress" ? "in_progress" : "planned";
+}
+function missionHubRemaining(end) {
+  const ms=end.getTime()-Date.now();
+  const abs=Math.abs(ms);
+  const days=Math.floor(abs/86400000), hours=Math.floor(abs%86400000/3600000);
+  const minutes=Math.floor(abs%3600000/60000), seconds=Math.floor(abs%60000/1000);
+  const f=n=>new Intl.NumberFormat("fa-IR").format(n);
+  const clock=f(hours)+":"+f(String(minutes).padStart(2,"0"))+":"+f(String(seconds).padStart(2,"0"));
+  return ms>=0 ? f(days)+" روز "+clock+" مانده" : f(days)+" روز "+clock+" از موعد گذشته";
+}
+function closeMissionHub() {
+  const overlay=document.querySelector(".mission-hub-overlay");
+  if(overlay?._ticker) clearInterval(overlay._ticker);
+  overlay?.remove();
+  document.body.classList.remove("alfa-modal-open");
+}
+async function openMissionHub(kind="missions") {
+  closeMissionHub();
+  const overlay=make("div","mission-hub-overlay");
+  const dialog=make("section","mission-hub-dialog");
+  dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");
+  const head=make("div","mission-hub-head");
+  const heading=make("div","");
+  heading.append(make("div","eyebrow",kind==="alerts"?"ALERT CENTER":"MISSION COMMAND"),make("h2","",kind==="alerts"?"مرکز اعلان‌ها":"مرکز مأموریت‌ها"),make("p","mission-hub-muted",kind==="alerts"?"یادآورها و موعدهای نزدیک یا گذشته":"نمای یکپارچهٔ مأموریت‌ها و پیگیری‌های زمان‌دار ماژول‌ها"));
+  const close=make("button","ghost mission-hub-close","بستن");close.type="button";close.addEventListener("click",closeMissionHub);
+  head.append(heading,close);dialog.append(head);
+  const toolbar=make("div","mission-hub-toolbar");
+  const refresh=make("button","ghost","تازه‌سازی");refresh.type="button";
+  const statusLine=make("p","mission-hub-muted","در حال دریافت داده‌های مجاز با نشست کاربر…");
+  toolbar.append(refresh);dialog.append(toolbar,statusLine);
+  const list=make("div","mission-hub-list");dialog.append(list);
+  overlay.append(dialog);document.body.append(overlay);document.body.classList.add("alfa-modal-open");
+  const render=async()=>{
+    refresh.disabled=true;statusLine.textContent="در حال خواندن سوابق زنده…";list.replaceChildren();
+    const isTaj=state.accessProfile==="taj_operator";
+    const moduleKey=isTaj?"taj.missions":"smart";
+    const tables=isTaj
+      ? ["daily_missions","customer_followups","mission_stops","followup_notifications"]
+      : ["daily_missions","customer_followups","growth_learning_mission_progress","growth_actions","daily_tasks","alfa_followups","notifications"];
+    const results=await Promise.all(tables.map(async table=>{
+      try{return {table,result:await api({action:"read",module_key:moduleKey,table,limit:100,offset:0})};}
+      catch(error){return {table,error:error.message||"خطای خواندن"};}
+    }));
+    if(!document.body.contains(overlay)) return;
+    const errors=results.filter(x=>x.error);
+    const getRows=table=>results.find(x=>x.table===table)?.result?.rows||[];
+    const missions=[];
+    const push=(table,module,title,description,when,row)=>{
+      const end=missionHubDateEnd(when);if(!end)return;
+      const status=missionHubStatus(row,table,end);
+      missions.push({table,module,title:title||"بدون عنوان",description:description||"",end,status,row});
+    };
+    getRows("daily_missions").forEach(r=>push("daily_missions","TAJ","مأموریت ویزیت روزانه"+(r.territory_name_snapshot?" — "+r.territory_name_snapshot:""),r.route_notes,r.mission_date,r));
+    getRows("customer_followups").forEach(r=>push("customer_followups","TAJ",r.title,r.details,r.due_at,r));
+    getRows("growth_learning_mission_progress").forEach(r=>push("growth_learning_mission_progress","GROWTH",r.title,r.expected_result,r.deadline_on,r));
+    getRows("growth_actions").forEach(r=>push("growth_actions","GROWTH",r.title,r.details,r.scheduled_at,r));
+    getRows("daily_tasks").forEach(r=>push("daily_tasks","GROWTH",r.title,r.description,r.task_date,r));
+    getRows("alfa_followups").forEach(r=>push("alfa_followups","ALFA",r.next_action||"پیگیری حساب",r.commitment||r.outcome,r.next_action_at,r));
+    missions.sort((a,b)=>a.end-b.end);
+    if(kind==="alerts"){
+      const notices=getRows("notifications");
+      const alertItems=notices.filter(n=>!n.is_dismissed).map(n=>({title:n.title,body:n.body,when:n.scheduled_at||n.created_at,read:n.is_read,type:n.notification_type}));
+      missions.filter(m=>m.status==="overdue"||m.status==="planned").forEach(m=>alertItems.push({title:m.title,body:m.module+" • "+(m.status==="overdue"?"موعد گذشته":"موعد پیش‌رو"),when:m.end.toISOString(),read:false,type:m.status}));
+      alertItems.sort((a,b)=>new Date(a.when||0)-new Date(b.when||0));
+      if(!alertItems.length) list.append(make("div","mission-hub-empty","در داده‌های قابل‌دسترسی اعلان فعالی وجود ندارد."));
+      alertItems.forEach(n=>{
+        const card=make("article","mission-hub-card");
+        card.append(make("div","mission-hub-card-head",n.title||"اعلان"),make("p","mission-hub-description",n.body||""));
+        card.append(make("small","mission-hub-muted",(n.read?"خوانده‌شده":"خوانده‌نشده")+" • "+(n.when?formatPersianDate(n.when,true):"زمان ثبت نشده")));
+        list.append(card);
+      });
+      statusLine.textContent="اعلان‌های ذخیره‌شده: "+new Intl.NumberFormat("fa-IR").format(notices.length)+" • موعدهای قابل‌تشخیص: "+new Intl.NumberFormat("fa-IR").format(missions.length);
+    } else {
+      const counts={TAJ:0,ALFA:0,GROWTH:0,SMART:0};missions.forEach(m=>counts[m.module]=(counts[m.module]||0)+1);
+      const summary=make("div","mission-hub-summary");
+      Object.entries(counts).filter(([k,v])=>v>0).forEach(([k,v])=>summary.append(make("span","",k+" · "+new Intl.NumberFormat("fa-IR").format(v))));
+      list.append(summary);
+      if(!missions.length)list.append(make("div","mission-hub-empty","در جداول مجاز، مأموریت یا پیگیری زمان‌دار برای نمایش پیدا نشد."));
+      missions.forEach(m=>{
+        const card=make("article","mission-hub-card");
+        card.dataset.deadline=m.end.toISOString();
+        const cardHead=make("div","mission-hub-card-head");
+        cardHead.append(make("strong","",m.title),make("span","mission-hub-module",m.module));
+        card.append(cardHead);
+        if(m.description)card.append(make("p","mission-hub-description",m.description));
+        const meta=make("div","mission-hub-meta");
+        meta.append(make("span","","موعد: "+formatPersianDate(m.end.toISOString(),true)));
+        const statusLabel=m.status==="completed"?"تکمیل‌شده":m.status==="cancelled"?"لغوشده":m.status==="overdue"?"گذشته از موعد":m.status==="in_progress"?"در حال اجرا":"برنامه‌ریزی‌شده";
+        meta.append(make("span","mission-hub-status "+(m.status==="overdue"?"is-overdue":m.status==="completed"?"is-complete":""),statusLabel));
+        card.append(meta);
+        const timer=make("div","mission-hub-timer");timer.textContent=missionHubRemaining(m.end);
+        const bar=make("div","mission-hub-track");const fill=make("span","mission-hub-fill");
+        const startRaw=m.row.starts_on||m.row.created_at||m.row.scheduled_at||m.row.interaction_at;
+        const start=startRaw?new Date(startRaw):null;
+        const total=start&&!Number.isNaN(start.getTime())?m.end.getTime()-start.getTime():0;
+        if(total>0){const pct=Math.max(0,Math.min(100,(Date.now()-start.getTime())/total*100));fill.style.width=pct+"%";}
+        else fill.style.width=m.status==="completed"?"100%":"0%";
+        bar.append(fill);card.append(timer,bar);list.append(card);
+      });
+      statusLine.textContent="موارد زمان‌دار قابل‌خواندن: "+new Intl.NumberFormat("fa-IR").format(missions.length)+(errors.length?" • خطای دسترسی/خواندن: "+errors.length:"");
+    }
+    if(errors.length){const warning=make("p","mission-hub-warning","برخی منابع به دلیل محدودیت دسترسی یا خطای خواندن نمایش داده نشدند: "+errors.map(x=>x.table).join("، "));list.append(warning);}
+    refresh.disabled=false;
+  };
+  refresh.addEventListener("click",render);
+  await render();
+  overlay._ticker=setInterval(()=>{
+    overlay.querySelectorAll(".mission-hub-card[data-deadline]").forEach(card=>{
+      const timer=card.querySelector(".mission-hub-timer");
+      if(timer)timer.textContent=missionHubRemaining(new Date(card.dataset.deadline));
+    });
+  },1000);
+}
+
 function showRootChoices() {
   const grid = $("root-grid");
   const roots = rootModules();
@@ -445,6 +575,17 @@ function showRootChoices() {
     grid.append(button);
     animateOrbitIn(button,positions[i].x,positions[i].y,i*65);
   });
+  const missionAction=make("button","dashboard-action-circle dashboard-action-missions","◎");
+  missionAction.type="button";missionAction.setAttribute("aria-label","مرکز مأموریت‌ها");
+  missionAction.append(make("small","","مأموریت‌ها"));
+  missionAction.addEventListener("click",()=>openMissionHub("missions"));
+  missionAction.style.left="17%";missionAction.style.top="18%";
+  const alertAction=make("button","dashboard-action-circle dashboard-action-alerts","♧");
+  alertAction.type="button";alertAction.setAttribute("aria-label","مرکز اعلان‌ها");
+  alertAction.append(make("small","","اعلان‌ها"));
+  alertAction.addEventListener("click",()=>openMissionHub("alerts"));
+  alertAction.style.left="83%";alertAction.style.top="18%";
+  grid.append(missionAction,alertAction);
   const back = make("button","ghost orbit-nav-back","بازگشت");
   back.type = "button";
   back.addEventListener("click",renderRoots);
