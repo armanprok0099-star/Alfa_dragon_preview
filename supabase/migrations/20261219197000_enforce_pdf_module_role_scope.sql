@@ -1,0 +1,26 @@
+
+create or replace function public.request_pdf_section_report(
+  p_organization_id uuid,p_table_name text,p_title text,p_module text,p_confirm boolean default false
+)
+returns jsonb language plpgsql security invoker
+set search_path='pg_catalog','public','auth','private','pg_temp'
+as $function$
+declare v_rows jsonb;v_id uuid:=gen_random_uuid();v_has_created_at boolean;v_allowed boolean;v_file_name text;
+begin
+ if auth.uid() is null then raise exception 'AUTH_REQUIRED';end if;
+ if p_confirm is distinct from true then raise exception 'FINAL_CONFIRMATION_REQUIRED';end if;
+ if not private.is_org_member(p_organization_id) then raise exception 'ORGANIZATION_ACCESS_DENIED';end if;
+ if length(trim(coalesce(p_title,'')))<2 or length(p_title)>160 then raise exception 'INVALID_REPORT_TITLE';end if;
+ if coalesce(auth.jwt()->'app_metadata'->>'dashboard_role','')='taj_operator' and p_module not like 'taj.%' then raise exception 'MODULE_ACCESS_DENIED';end if;
+ select exists(select 1 from public.dashboard_workflows w where w.module_key=p_module and w.is_enabled and p_table_name=any(w.source_tables)) into v_allowed;
+ if not v_allowed then raise exception 'REPORT_SOURCE_NOT_ALLOWED_FOR_MODULE';end if;
+ if not exists(select 1 from information_schema.columns where table_schema='public' and table_name=p_table_name and column_name='organization_id') then raise exception 'REPORT_SOURCE_HAS_NO_ORGANIZATION_SCOPE';end if;
+ select exists(select 1 from information_schema.columns where table_schema='public' and table_name=p_table_name and column_name='created_at') into v_has_created_at;
+ if v_has_created_at then execute format('select coalesce(jsonb_agg(to_jsonb(x)), ''[]''::jsonb) from (select * from public.%I where organization_id=$1 order by created_at desc nulls last limit 100) x',p_table_name) into v_rows using p_organization_id;
+ else execute format('select coalesce(jsonb_agg(to_jsonb(x)), ''[]''::jsonb) from (select * from public.%I where organization_id=$1 limit 100) x',p_table_name) into v_rows using p_organization_id;end if;
+ if jsonb_array_length(coalesce(v_rows,'[]'::jsonb))=0 then raise exception 'NO_VISIBLE_ROWS_TO_EXPORT';end if;
+ v_file_name:='alfa-dragon-'||replace(p_module,'.','-')||'-'||p_table_name||'-'||to_char(now() at time zone 'Asia/Tehran','YYYYMMDD-HH24MISS')||'.pdf';
+ insert into public.generated_documents(id,organization_id,record_type,record_id,file_name,status,created_by,report_payload)
+ values(v_id,p_organization_id,'section_report',v_id,v_file_name,'pending',auth.uid(),jsonb_build_object('title',p_title,'module',p_module,'table_name',p_table_name,'requested_at',now(),'requested_by',auth.uid(),'rows',v_rows));
+ return jsonb_build_object('document_id',v_id,'status','pending','row_count',jsonb_array_length(v_rows),'file_name',v_file_name);
+end;$function$;
