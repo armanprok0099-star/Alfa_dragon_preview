@@ -815,3 +815,111 @@ body{background:radial-gradient(ellipse at 50% 45%,#202020 0%,#101010 58%,#08080
 @media(max-width:380px) {
   .domain-cockpit-stage-list { grid-template-columns:1fr; }
 }
+
+
+/* ALFA identity cards and centered floating profile panel */
+:root{color-scheme:light;--alfa-ink:#111111;--alfa-silver:#c5cdd5;--alfa-gold:#d8b477;--alfa-sky:#65cff2}
+.alfa-accounts-workspace{width:100%;padding:clamp(16px,3vw,28px);border:1px solid #111;box-shadow:0 12px 28px #0002,0 2px 8px #c5cdd588;border-radius:18px;background:linear-gradient(145deg,#fff,#f7f8f9);color:#111}
+.alfa-accounts-head{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:18px}
+.alfa-kicker{display:block;color:#56798a;font-size:10px;font-weight:800;letter-spacing:2px}
+.alfa-accounts-head h3{margin:7px 0;color:#111;font-size:clamp(18px,3vw,25px)}
+.alfa-accounts-head p{margin:0;color:#626a72;font-size:12px;line-height:1.8}
+.alfa-count,.alfa-account-status{border:1px solid #aeb8c2;border-radius:999px;padding:7px 11px;background:linear-gradient(100deg,#c5cdd5,#ded2b9,#d8b477,#e5d9c2);color:#171717;font-size:11px;white-space:nowrap}
+.alfa-account-controls{display:flex;gap:10px;margin:16px 0}
+.alfa-account-controls input,.alfa-account-controls select{min-width:0;flex:1;padding:12px 13px;border:1px solid #9aa8b2;border-radius:10px;background:#fff;color:#111;font:12px Tahoma}
+.alfa-account-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.alfa-account-card{display:flex;align-items:center;gap:11px;min-width:0;padding:12px;text-align:right;border:1px solid #111;border-radius:13px;background:linear-gradient(100deg,#c5cdd5,#ded2b9,#d8b477,#e5d9c2,#c5cdd5);box-shadow:0 4px 10px #0002,0 1px 5px #fff inset;color:#111;cursor:pointer}
+.alfa-account-card:focus-visible{outline:3px solid #65cff2;outline-offset:3px}
+.alfa-account-avatar{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:50%;border:2px solid #fff;background:linear-gradient(145deg,#65cff2,#b5e8f7);box-shadow:0 2px 7px #0004;color:#111;font-weight:800}
+.alfa-account-card-body{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+.alfa-account-card-body strong,.alfa-account-card-body span,.alfa-account-card-body small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alfa-account-card-body strong{font-size:13px}.alfa-account-card-body span{font-size:11px}.alfa-account-card-body small{font-size:10px;color:#42484d}
+.alfa-account-status{padding:5px 7px;font-size:9px}
+body.alfa-modal-open{overflow:hidden}
+.alfa-profile-overlay{position:fixed;inset:0;z-index:3000;display:grid;place-items:center;padding:16px;background:#101319a8;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+.alfa-profile-dialog{position:relative;width:min(100%,520px);max-height:min(88dvh,820px);overflow:auto;padding:20px;border:1px solid #111;border-radius:20px;background:linear-gradient(155deg,#fff,#f7f8f9 55%,#e9edf0);box-shadow:0 24px 80px #0008,0 2px 10px #fff inset;color:#111;outline:none}
+.alfa-profile-hero{display:flex;align-items:center;gap:13px;padding:4px 34px 18px 0;border-bottom:1px solid #c5cdd5}
+.alfa-profile-avatar{display:grid;place-items:center;flex:0 0 58px;width:58px;height:58px;border:2px solid #fff;border-radius:50%;background:linear-gradient(145deg,#65cff2,#b5e8f7);box-shadow:0 3px 12px #0003;font-size:19px;font-weight:900}
+.alfa-profile-identity{min-width:0}.alfa-profile-identity h3{margin:5px 0;font-size:19px;overflow-wrap:anywhere}.alfa-profile-identity p{margin:0;color:#59616a;font-size:12px}
+.alfa-profile-close{position:absolute;top:17px;right:17px;width:34px;height:34px;border:1px solid #111;border-radius:50%;background:linear-gradient(145deg,#c5cdd5,#fff);color:#111;font-size:22px;cursor:pointer}
+.alfa-profile-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:16px 0}
+.alfa-profile-fact{display:flex;min-width:0;flex-direction:column;gap:5px;padding:10px;border:1px solid #c5cdd5;border-radius:10px;background:#fff}
+.alfa-profile-fact small{color:#68717a;font-size:10px}.alfa-profile-fact span{font-size:12px;overflow-wrap:anywhere}
+.alfa-profile-section{margin-top:17px;padding-top:13px;border-top:1px solid #c5cdd5}
+.alfa-profile-section h4{margin:0 0 10px;font-size:14px}
+.alfa-related-row{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:9px 0;border-bottom:1px solid #e1e5e8;font-size:11px}
+.alfa-history-item{margin:8px 0;padding:10px;border:1px solid #c5cdd5;border-radius:10px;background:#fff}
+.alfa-history-item summary{cursor:pointer;font-size:11px;font-weight:700}.alfa-history-item p{font-size:11px;line-height:1.8}
+.alfa-profile-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;padding-top:13px;border-top:1px solid #c5cdd5;font-size:11px}
+.alfa-profile-footer .ghost{padding:9px 12px;background:#fff;color:#111;border-color:#111}
+@media(max-width:620px){.alfa-account-grid{grid-template-columns:1fr}.alfa-account-controls{flex-direction:column}.alfa-profile-dialog{padding:16px}.alfa-profile-facts{grid-template-columns:1fr 1fr}.alfa-account-card{padding:10px}.alfa-account-status{display:none}}
+@media(prefers-reduced-motion:reduce){.alfa-profile-overlay{backdrop-filter:none;-webkit-backdrop-filter:none}}
+
+
+/* ALFA opportunities: combined command center + casefile workspace */
+.alfa-opportunities-workspace{display:grid;gap:16px;margin:18px 0}
+.alfa-opportunities-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:20px;border:1px solid #b9a17c;border-radius:14px;background:linear-gradient(115deg,#182332,#222b39 54%,#3b3429);box-shadow:0 12px 30px #0003}
+.alfa-opportunities-header h3{margin:8px 0;font-size:clamp(18px,3vw,25px)}
+.alfa-opportunities-header p{margin:0;line-height:1.8}
+.alfa-opportunity-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.alfa-opportunity-metric,.alfa-opportunity-stage-card{display:flex;flex-direction:column;gap:7px;min-width:0;padding:15px;border:1px solid #aeb8c4;border-radius:12px;background:linear-gradient(130deg,#d9e0e7,#f1e7d5 52%,#c9d3de);color:#18202a;box-shadow:0 7px 18px #0002}
+.alfa-opportunity-metric strong{font-size:clamp(19px,3vw,27px);overflow-wrap:anywhere}
+.alfa-opportunity-metric span,.alfa-opportunity-stage-card small{font-size:11px;opacity:.8}
+.alfa-opportunity-funnel,.alfa-opportunity-queue,.alfa-opportunity-list{padding:16px;border:1px solid #9caaba;border-radius:13px;background:linear-gradient(145deg,#172231,#202a37)}
+.alfa-opportunity-funnel h4,.alfa-opportunity-queue h4,.alfa-opportunity-list h4{margin:0 0 13px;font-size:15px}
+.alfa-opportunity-stage-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px}
+.alfa-opportunity-stage-card{padding:12px}
+.alfa-opportunity-stage-card strong{font-size:22px}
+.alfa-opportunity-queue{display:grid;gap:9px}
+.alfa-opportunity-queue-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;border:1px solid #ffffff20;border-radius:9px;background:#ffffff09;cursor:pointer}
+.alfa-opportunity-queue-row span,.alfa-opportunity-queue-row small{color:#c4ccd6;font-size:11px}
+.alfa-opportunity-list-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.alfa-opportunity-list-head input{max-width:320px;width:100%;padding:11px;border:1px solid #8e9baa;border-radius:8px;background:#111923;color:#fff}
+.alfa-opportunity-card-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.alfa-opportunity-card{display:flex;flex-direction:column;align-items:stretch;gap:9px;text-align:right;padding:15px;border:1px solid #aab5c2;border-radius:12px;background:linear-gradient(120deg,#e1e6eb,#f0e5d1 58%,#d1dce5);color:#17202a;cursor:pointer;box-shadow:0 8px 18px #0002}
+.alfa-opportunity-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.alfa-opportunity-stage-pill,.alfa-opportunity-probability{font-size:10px;padding:5px 8px;border-radius:20px;background:#25354a;color:#f2e7d4}
+.alfa-opportunity-card strong{font-size:16px}
+.alfa-opportunity-card small{font-size:11px;color:#465363}
+.alfa-opportunity-overlay{position:fixed;inset:0;z-index:1000;display:none;align-items:center;justify-content:center;padding:16px;background:#05080dcc;backdrop-filter:blur(8px)}
+.alfa-opportunity-overlay.is-open{display:flex}
+.alfa-opportunity-dialog{width:min(720px,100%);max-height:min(88vh,900px);overflow:auto;padding:20px;border:1px solid #b9a17c;border-radius:16px;background:linear-gradient(145deg,#202b3a,#121923);color:#eee8dd;box-shadow:0 24px 80px #0009}
+.alfa-opportunity-dialog-head{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.alfa-opportunity-dialog-head h3{margin:5px 0}
+.alfa-opportunity-dialog-head p{margin:0;color:#aeb8c5}
+.alfa-opportunity-dialog .alfa-profile-facts{margin:12px 0}
+body.dialog-open{overflow:hidden}
+@media(max-width:760px){.alfa-opportunity-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.alfa-opportunity-stage-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.alfa-opportunity-queue-row{align-items:flex-start;flex-direction:column}.alfa-opportunity-card-grid{grid-template-columns:1fr}.alfa-opportunities-header{flex-direction:column}.alfa-opportunity-list-head{align-items:stretch;flex-direction:column}.alfa-opportunity-list-head input{max-width:none}}
+
+
+/* ALFA approved module desks */
+.alfa-module-workspace{display:grid;gap:15px;margin:18px 0;padding:clamp(15px,3vw,24px);border:1px solid #111;border-radius:18px;background:linear-gradient(145deg,#fff,#f2f5f7 62%,#e9edf0);color:#111;box-shadow:0 12px 30px #0002}
+.alfa-module-workspace-head{padding-bottom:14px;border-bottom:1px solid #c5cdd5}
+.alfa-module-workspace-head h3{margin:6px 0;font-size:clamp(18px,3vw,24px)}
+.alfa-module-workspace-head p{margin:0;color:#59636d;font-size:12px;line-height:1.9}
+.alfa-module-card-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.alfa-module-card{display:flex;min-width:0;flex-direction:column;gap:7px;padding:14px;border:1px solid #9caab5;border-radius:12px;background:linear-gradient(130deg,#dce3e9,#f2e8d8 55%,#cbd5df);box-shadow:0 5px 14px #0002;color:#18202a}
+.alfa-module-card small{font-size:10px;color:#4f5c68}
+.alfa-module-card strong{font-size:clamp(18px,3vw,25px);overflow-wrap:anywhere}
+.alfa-module-card span{font-size:10px;color:#4f5c68}
+.alfa-module-record-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.alfa-module-record{display:flex;min-width:0;flex-direction:column;gap:7px;padding:13px;border:1px solid #aeb9c4;border-radius:12px;background:linear-gradient(145deg,#fff,#f0f3f5);box-shadow:0 5px 13px #0001}
+.alfa-module-record>b{font-size:13px}
+.alfa-module-record>span{font-size:11px;color:#456174}
+.alfa-module-record p,.alfa-module-record small{margin:0;font-size:11px;line-height:1.8;color:#4b5661;overflow-wrap:anywhere}
+.alfa-gap{color:#a34848!important;font-weight:700}
+.alfa-ok{color:#267b58!important;font-weight:700}
+.alfa-module-note{margin:0;padding:10px 12px;border:1px solid #c5cdd5;border-radius:9px;background:#fff;color:#59636d;font-size:10px;line-height:1.9}
+.alfa-quote-group,.alfa-analytics-block{display:grid;gap:10px;padding:14px;border:1px solid #aeb9c4;border-radius:12px;background:linear-gradient(145deg,#172231,#263342);color:#f3f5f7}
+.alfa-quote-group h4,.alfa-analytics-block h4{margin:0;font-size:14px}
+.alfa-quote-table{display:grid;gap:6px;overflow-x:auto}
+.alfa-quote-row{display:grid;grid-template-columns:1.4fr repeat(6,minmax(75px,1fr));gap:7px;min-width:650px;padding:9px;border-bottom:1px solid #ffffff20;font-size:10px}
+.alfa-quote-row span{overflow-wrap:anywhere}
+.alfa-quote-row.is-head{font-weight:800;color:#b5e8f7;border-bottom-color:#65cff2}
+.alfa-analytics-bar-row{display:grid;grid-template-columns:90px minmax(0,1fr) 35px;align-items:center;gap:9px;font-size:11px}
+.alfa-analytics-track{height:9px;overflow:hidden;border-radius:99px;background:#ffffff20}
+.alfa-analytics-track i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#65cff2,#d8b477)}
+.organization-context-value{display:block;padding:10px 12px;border:1px solid #aeb9c4;border-radius:9px;background:#f1f5f7;color:#18202a;font-size:12px}
+.operational-form .form-field input:disabled,.operational-form .form-field select:disabled{opacity:.55;cursor:not-allowed;background:#e8ecef}
+@media(max-width:680px){.alfa-module-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.alfa-module-record-list{grid-template-columns:1fr}.alfa-quote-row{grid-template-columns:1.2fr repeat(6,minmax(78px,1fr))}}
+@media(max-width:390px){.alfa-module-card-grid{grid-template-columns:1fr}.alfa-analytics-bar-row{grid-template-columns:70px minmax(0,1fr) 28px}}
