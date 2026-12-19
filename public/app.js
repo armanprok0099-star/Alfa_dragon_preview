@@ -38,13 +38,8 @@ function formatFieldForUi(key,value) {
   if(isDateField(key) && (typeof value==="string" || typeof value==="number")) return formatPersianDate(value);
   return typeof value==="object" ? JSON.stringify(value) : String(value);
 }
-const jalaliInputFormatter = new Intl.DateTimeFormat("en-US-u-ca-persian-nu-latn", {timeZone:"UTC",year:"numeric",month:"2-digit",day:"2-digit"});
-function jalaliInputParts(date) {
-  const parts=Object.fromEntries(jalaliInputFormatter.formatToParts(date).map(x=>[x.type,x.value]));
-  return {year:Number(parts.year),month:Number(parts.month),day:Number(parts.day)};
-}
 function isoToJalaliInput(iso) {
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(iso||""))) return "";
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(iso||""))) return "";
   const d=new Date(iso+"T12:00:00+03:30");
   if(Number.isNaN(d.getTime())) return "";
   const parts=new Intl.DateTimeFormat("en-US-u-ca-persian-nu-latn",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(d);
@@ -53,7 +48,7 @@ function isoToJalaliInput(iso) {
 }
 function jalaliInputToIso(value) {
   const normalized=String(value||"").replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).trim();
-  const match=normalized.match(/^(\\d{4})[\\/.-](\\d{1,2})[\\/.-](\\d{1,2})$/);
+  const match=normalized.match(/^(\d{4})[\/.-](\d{1,2})[\/.-](\d{1,2})$/);
   if(!match) return "";
   const jy=Number(match[1]), jm=Number(match[2]), jd=Number(match[3]);
   if(jy<1200||jy>1600||jm<1||jm>12||jd<1||jd>(jm<=6?31:jm<=11?30:30)) return "";
