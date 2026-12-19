@@ -245,6 +245,8 @@ function renderRoots() {
   const grid = $("root-grid");
   grid.replaceChildren();
   grid.className = "root-grid orbit-root-grid orbit-home";
+  $("app-view").classList.add("dashboard-root-view");
+  $("module-panel").removeAttribute("data-module-key");
   grid.classList.remove("hidden","root-focused");
   $("module-panel").classList.add("hidden");
   $("app-view").classList.add("orbit-app");
@@ -351,6 +353,8 @@ function renderModules(module) {
   if (!children.length) { openModule(module); return; }
   $("module-panel").classList.add("hidden");
   grid.className = "root-grid orbit-root-grid orbit-level orbit-child-level";
+  $("app-view").classList.remove("dashboard-root-view");
+  $("module-panel").dataset.moduleKey = module.module_key;
   grid.replaceChildren();
   const center = makeModuleCircle(module,true);
   center.classList.remove("root-orbit");
@@ -2034,6 +2038,8 @@ async function openModule(module) {
   }
   document.querySelector(".command-dock")?.classList.add("hidden");
   $("root-grid").classList.add("hidden");
+  $("app-view").classList.remove("dashboard-root-view");
+  $("module-panel").dataset.moduleKey = module.module_key;
   $("module-panel").classList.remove("hidden");
   const content = $("module-content");
   content.replaceChildren();
