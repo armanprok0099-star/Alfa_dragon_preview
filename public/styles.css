@@ -1290,3 +1290,12 @@ h1 em{color:var(--champagne)}
  .root-grid.orbit-root-grid{max-width:100vw}
 }
 @media(prefers-reduced-motion:reduce){.record-profile-card{animation:none}}
+
+@media(max-width:680px){
+ .record-profile-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .record-profile-card{grid-template-columns:30px minmax(0,1fr);padding:9px}
+ .record-profile-avatar{width:30px;height:30px;font-size:12px}
+ .record-profile-chip{padding:4px 5px}
+ .record-profile-chip b{font-size:9px}
+}
+@media(max-width:360px){.record-profile-grid{grid-template-columns:1fr}}
