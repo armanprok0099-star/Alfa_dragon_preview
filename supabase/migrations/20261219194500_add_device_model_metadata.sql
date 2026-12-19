@@ -1,0 +1,1 @@
+alter table public.user_devices add column if not exists device_model text;
