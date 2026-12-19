@@ -1169,3 +1169,33 @@ body.dialog-open{overflow:hidden}
   .orbit-root-grid.orbit-root-level .root-orbit{width:78px;height:78px}
   .orbit-root-grid.orbit-root-level .orbit-title{font-size:9px}
 }
+
+.section-pdf-button{margin-top:14px;width:100%;border:1px solid #7694ba;color:#dce9f8;background:linear-gradient(100deg,#1c2a3c,#172131)}
+.section-pdf-button:hover{border-color:#b6cbe8;background:linear-gradient(100deg,#273d57,#1b2c43)}
+.section-pdf-message{min-height:18px;margin:7px 0 0;color:#aab9ca;font-size:10px;line-height:1.8}
+
+.crm-pdf-exports{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px;padding:14px;border:1px solid #7894b755;border-radius:12px;background:#0b1420}
+.crm-pdf-exports h5{grid-column:1/-1;margin:0 0 4px;color:#dce8f6;font-size:13px}
+.crm-pdf-exports .section-pdf-button{margin:0}
+.crm-pdf-exports .section-pdf-message{grid-column:1/-1}
+@media(max-width:600px){.crm-pdf-exports{grid-template-columns:1fr}}
+
+.mission-hub-devices{grid-column:1/-1;margin-top:12px;padding:14px;border:1px solid #8da6c744;border-radius:14px;background:#0b1420}
+.mission-hub-devices h3{margin:0 0 6px;font-size:15px;color:#dce8f6}
+.mission-hub-devices h4{margin:12px 0 8px;font-size:12px;color:#c7d7eb}
+.mission-hub-device-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mission-hub-device-row,.mission-hub-file-row{display:flex;flex-direction:column;gap:4px;padding:10px;border:1px solid #ffffff18;border-radius:10px;background:#ffffff05;color:#dbe5f1;font-size:11px}
+.mission-hub-device-row small{color:#9eafc4;font-size:10px;line-height:1.7}
+.mission-hub-file-row{flex-direction:row;align-items:center;justify-content:space-between}
+.mission-hub-file-row span{min-width:0;overflow-wrap:anywhere}
+@media(max-width:600px){.mission-hub-device-list{grid-template-columns:1fr}}
+
+.domain-cockpit-pdf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0;padding:12px;border:1px solid #7894b744;border-radius:12px;background:#0b1420}
+.domain-cockpit-pdf .section-pdf-button{margin:0}
+.domain-cockpit-pdf .section-pdf-message{grid-column:1/-1}
+@media(max-width:600px){.domain-cockpit-pdf{grid-template-columns:1fr}}
+
+.mission-hub-status.is-due-soon{background:#9b783522;color:#e8c98c}
+.mission-hub-start-countdown{margin-top:8px;color:#d9c08c;font-size:11px;font-variant-numeric:tabular-nums}
+.mission-hub-status.is-overdue{background:#a83d3d22;color:#ff9999;border:1px solid #a83d3d55}
+.mission-hub-status.is-complete{background:#3e8b5a22;color:#9ce0b1}
