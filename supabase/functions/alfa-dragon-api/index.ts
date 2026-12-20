@@ -106,23 +106,19 @@ Deno.serve(async (req: Request) => {
     for (let offset = 0; offset < sourceTables.length; offset += 6) {
       const batch = await Promise.all(sourceTables.slice(offset, offset + 6).map(async (table: string) => {
         if (!keyPattern.test(table)) return { table, status: "invalid_name", visible_rows: null, global_rows_present: null, error_code: null };
-        const [{ count: totalCount, error: catalogError }, { count: visibleCount, error: accessError }] = await Promise.all([
-          userDb.from(table).select("*", { count: "exact", head: true }),
-          userDb.from(table).select("*", { count: "exact", head: true })
-        ]);
-        if (catalogError) {
-          const missing = catalogError.code === "42P01" || catalogError.code === "PGRST205";
-          return { table, status: missing ? "missing" : "catalog_error", visible_rows: null, global_rows_present: null, error_code: catalogError.code ?? null };
+        const { count: visibleCount, error: accessError } = await userDb.from(table).select("*", { count: "exact", head: true });
+        if (accessError) {
+          const missing = accessError.code === "42P01" || accessError.code === "PGRST205";
+          return { table, status: missing ? "missing" : "access_error", visible_rows: null, global_rows_present: null, error_code: accessError.code ?? null };
         }
-        if (accessError) return { table, status: "access_error", visible_rows: null, global_rows_present: (totalCount ?? 0) > 0, error_code: accessError.code ?? null };
-        const globalRowsPresent = (totalCount ?? 0) > 0;
         const visibleRows = visibleCount ?? 0;
-        const status = !globalRowsPresent ? "empty" : visibleRows === 0 ? "rls_filtered_empty" : visibleRows < (totalCount ?? 0) ? "rls_filtered" : "ok";
-        return { table, status, visible_rows: visibleRows, global_rows_present: globalRowsPresent, error_code: null };
+        // Count only rows visible to this authenticated user. Do not query or expose cross-organization totals.
+        const status = visibleRows === 0 ? "empty_or_rls_filtered" : "ok";
+        return { table, status, visible_rows: visibleRows, global_rows_present: null, error_code: null };
       }));
       tableChecks.push(...batch);
     }
-    const { data: backupHealth, error: backupError } = await userDb.rpc("alfa_dragon_check_daily_backup_health");
+    const { data: backupHealth, error: backupError } = await registryDb.rpc("alfa_dragon_check_daily_backup_health");
     const configuredRootKeys = Array.isArray(dashboardConfig.roots) ? dashboardConfig.roots.map((root: any) => root.key).sort() : [];
     const navigationValid = dashboardConfig.navigation?.mode === "in_place"
       && dashboardConfig.navigation?.back === "one_level_at_a_time"
