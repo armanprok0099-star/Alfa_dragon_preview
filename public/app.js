@@ -2201,6 +2201,106 @@ function renderAlfaAdditionalWorkspace(content,module,results){
   return true;
 }
 
+function renderTajReportsWorkspace(content,module,workflow,results){
+  const rows=Object.fromEntries(results.map(item=>[item.table,Array.isArray(item.result.rows)?item.result.rows:[]]));
+  const cafes=rows.cafes||[],visits=rows.visit_reports||[],invoices=rows.invoices||[],followups=rows.customer_followups||[],missions=rows.daily_missions||[],territories=rows.territories||[];
+  const cafeMap=new Map(cafes.map(x=>[x.id,x]));
+  const toDate=value=>{const d=value?new Date(value):null;return d&&!Number.isNaN(d.getTime())?d:null;};
+  const dayKey=value=>{const d=toDate(value);return d?new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit"}).format(d):"";};
+  const labelDate=value=>{const d=toDate(value);return d?new Intl.DateTimeFormat("fa-IR-u-ca-persian",{timeZone:"Asia/Tehran",day:"numeric",month:"short"}).format(d):"—";};
+  const root=make("section","taj-reports-workspace");
+  const head=make("div","taj-reports-head");
+  head.append(make("span","eyebrow","TAJ • SALES INTELLIGENCE"),make("h3","","داشبورد عملکرد فروش"),make("p","muted","شاخص‌ها از سوابق واقعی و در محدوده دسترسی حساب محاسبه می‌شوند؛ داده ناقص به‌عنوان صفر نمایش داده نمی‌شود."));
+  root.append(head);
+  const filters=make("div","taj-reports-filters");
+  const range=make("div","taj-report-range");
+  const periods=[["7","۷ روز"],["30","۳۰ روز"],["90","۹۰ روز"],["all","کل دوره"]];
+  let activeRange="30",activeTerritory="";
+  const territorySelect=make("select","taj-report-territory");
+  territorySelect.append(new Option("همه محدوده‌ها",""));
+  territories.slice().sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),"fa")).forEach(t=>territorySelect.append(new Option(t.name||"محدوده",t.id)));
+  filters.append(range,territorySelect);root.append(filters);
+  const kpis=make("div","taj-report-kpis");
+  const chartGrid=make("div","taj-report-chart-grid");
+  const trendDetails=make("details","taj-report-details");
+  const territoryDetails=make("details","taj-report-details");
+  const activityDetails=make("details","taj-report-details");
+  trendDetails.open=false;territoryDetails.open=false;activityDetails.open=false;
+  trendDetails.append(make("summary","","روند روزانه ویزیت‌ها"));
+  territoryDetails.append(make("summary","","عملکرد محدوده‌ها و وضعیت همکاری"));
+  activityDetails.append(make("summary","","آخرین فعالیت‌ها"));
+  root.append(kpis,chartGrid,trendDetails,territoryDetails,activityDetails);
+  const metric=(label,value,sub,kind="")=>{
+    const card=make("article","taj-report-kpi "+kind);
+    card.append(make("small","",label),make("strong","",String(value)),make("span","",sub||""));
+    return card;
+  };
+  const barRow=(label,value,max,detail)=>{
+    const row=make("div","taj-report-bar-row");
+    row.append(make("span","taj-report-bar-label",label),make("div","taj-report-bar-track"));
+    const fill=make("i","");fill.style.width=(max?Math.max(0,Math.min(100,value/max*100)):0)+"%";
+    row.querySelector(".taj-report-bar-track").append(fill);
+    row.append(make("b","",String(fmt(value))),make("small","",detail||""));
+    return row;
+  };
+  const render=()=>{
+    const now=new Date();
+    const cutoff=activeRange==="all"?null:new Date(now.getTime()-Number(activeRange)*86400000);
+    const cafeAllowed=cafe=>!activeTerritory||cafe?.territory_id===activeTerritory;
+    const inRange=value=>{const d=toDate(value);return !!d&&(!cutoff||d>=cutoff);};
+    const scopedVisits=visits.filter(v=>inRange(v.created_at)&&cafeAllowed(cafeMap.get(v.cafe_id)||{territory_id:v.territory_id}));
+    const scopedInvoices=invoices.filter(v=>inRange(v.issue_date||v.created_at)&&cafeAllowed(cafeMap.get(v.cafe_id)));
+    const scopedFollowups=followups.filter(v=>inRange(v.created_at||v.due_at)&&cafeAllowed(cafeMap.get(v.cafe_id)));
+    const openFollowups=scopedFollowups.filter(v=>!["completed","cancelled","closed"].includes(String(v.status||"").toLowerCase()));
+    const overdue=openFollowups.filter(v=>{const d=toDate(v.due_at);return d&&d<now;});
+    const currencies=[...new Set(scopedInvoices.map(v=>v.currency).filter(Boolean))];
+    const revenue=currencies.length>1?"چندارزی":currencies.length===1?new Intl.NumberFormat("fa-IR").format(scopedInvoices.reduce((s,v)=>s+Number(v.total||0),0))+" "+currencies[0]:"—";
+    const visitsLabel=scopedVisits.length?fmt(scopedVisits.length):"—";
+    kpis.replaceChildren(
+      metric("گزارش ویزیت",visitsLabel,scopedVisits.length?"رکورد قابل مشاهده":"داده‌ای در این بازه نیست"),
+      metric("فاکتور صادرشده",scopedInvoices.length?fmt(scopedInvoices.length):"—",scopedInvoices.length?"فاکتورهای این بازه":"بدون رکورد"),
+      metric("مبلغ فروش",revenue,currencies.length>1?"جمع چند ارز محاسبه نمی‌شود":scopedInvoices.length?"بر اساس مبلغ فاکتور":"بدون داده مالی"),
+      metric("پیگیری باز",openFollowups.length?fmt(openFollowups.length):"—",overdue.length?fmt(overdue.length)+" مورد معوق":"بدون پیگیری معوق",overdue.length?"is-warning":"")
+    );
+    chartGrid.replaceChildren();
+    const trend=make("section","taj-report-chart-card");
+    trend.append(make("h4","","تعداد ویزیت در ۷ روز اخیر"));
+    const dayItems=[];
+    for(let i=6;i>=0;i--){const d=new Date(now.getTime()-i*86400000);dayItems.push({key:dayKey(d.toISOString()),label:labelDate(d.toISOString()),count:0});}
+    const dayMap=new Map(dayItems.map(x=>[x.key,x]));
+    scopedVisits.forEach(v=>{const key=dayKey(v.created_at);if(dayMap.has(key))dayMap.get(key).count++;});
+    const maxVisit=Math.max(1,...dayItems.map(x=>x.count));
+    dayItems.forEach(x=>trend.append(barRow(x.label,x.count,maxVisit,"")));
+    if(!scopedVisits.length)trend.append(make("p","empty-state","برای این بازه و محدوده، گزارش ویزیت قابل‌مشاهده‌ای وجود ندارد."));
+    chartGrid.append(trend);
+    const funnel=make("section","taj-report-chart-card");
+    funnel.append(make("h4","","وضعیت همکاری در گزارش‌ها"));
+    const statuses=[["active","همکار"],["prospect","در حال بررسی"],["not_interested","فعلاً نامناسب"],["needs_followup","نیازمند پیگیری"]];
+    const statusRows=statuses.map(([key,label])=>({key,label,count:scopedVisits.filter(v=>v.cooperation_status===key).length}));
+    const maxStatus=Math.max(1,...statusRows.map(x=>x.count));
+    statusRows.forEach(x=>funnel.append(barRow(x.label,x.count,maxStatus,"")));
+    if(!scopedVisits.length)funnel.append(make("p","empty-state","هنوز وضعیت همکاری قابل محاسبه نیست."));
+    chartGrid.append(funnel);
+    trendDetails.replaceChildren(make("summary","","روند روزانه ویزیت‌ها"));
+    dayItems.forEach(x=>trendDetails.append(barRow(x.label,x.count,maxVisit,"")));
+    territoryDetails.replaceChildren(make("summary","","عملکرد محدوده‌ها و وضعیت همکاری"));
+    const territoryCounts=new Map();
+    scopedVisits.forEach(v=>{const name=v.territory_name_snapshot||territories.find(t=>t.id===v.territory_id)?.name||cafeMap.get(v.cafe_id)?.neighborhood||"محدوده نامشخص";territoryCounts.set(name,(territoryCounts.get(name)||0)+1);});
+    const top=[...territoryCounts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8);
+    if(top.length){const max=Math.max(1,...top.map(x=>x[1]));top.forEach(([name,count])=>territoryDetails.append(barRow(name,count,max,"ویزیت")));}else territoryDetails.append(make("p","empty-state","داده منطقه‌ای کافی وجود ندارد."));
+    activityDetails.replaceChildren(make("summary","","آخرین فعالیت‌ها"));
+    const activity=[
+      ...scopedVisits.map(v=>({kind:"ویزیت",title:v.cafe_name_snapshot||cafeMap.get(v.cafe_id)?.name||"مشتری",detail:v.report_text||v.needs_snapshot||"گزارش ثبت‌شده",date:v.created_at})),
+      ...scopedInvoices.map(v=>({kind:"فاکتور",title:"فاکتور "+(v.invoice_number||""),detail:(v.customer_name_snapshot||"مشتری")+" • "+new Intl.NumberFormat("fa-IR").format(Number(v.total||0))+" "+(v.currency||""),date:v.created_at||v.issue_date}))
+    ].sort((a,b)=>(toDate(b.date)?.getTime()||0)-(toDate(a.date)?.getTime()||0)).slice(0,10);
+    if(activity.length){activity.forEach(item=>{const row=make("article","taj-report-timeline-item");row.append(make("span","taj-report-timeline-kind",item.kind),make("b","",item.title),make("p","",item.detail),make("small","",formatPersianDate(item.date,true)));activityDetails.append(row);});}
+    else activityDetails.append(make("p","empty-state","فعالیتی در بازه انتخاب‌شده وجود ندارد."));
+  };
+  periods.forEach(([value,label])=>{const b=make("button","taj-report-range-button"+(value===activeRange?" is-active":""),label);b.type="button";b.addEventListener("click",()=>{activeRange=value;range.querySelectorAll("button").forEach(x=>x.classList.toggle("is-active",x.dataset.range===value));render();});b.dataset.range=value;range.append(b);});
+  territorySelect.addEventListener("change",()=>{activeTerritory=territorySelect.value;render();});
+  render();
+  content.append(root);
+}
 function renderOperationalCockpit(content,module,workflow,results){
   const cfg=DOMAIN_WORKSPACE_CONFIG[module.module_key];
   if(!cfg)return;
@@ -2522,6 +2622,7 @@ async function openModule(module) {
     for (const item of results) content.append(renderReadTable(item.table,item.result,module,workflow,results));
   }
   else if (module.module_key === "taj.crm" && workflowReady) createCrmWorkspace(content, module, results);
+  else if (module.module_key === "taj.reports" && workflowReady) { renderTajReportsWorkspace(content,module,workflow,results); for (const item of results) content.append(renderReadTable(item.table,item.result,module,workflow,results)); }
   else if (module.module_key === "taj.products" && workflowReady) { createProductsWorkspace(content, module, results); for (const item of results) if (item.table !== "organizations") content.append(renderReadTable(item.table,item.result,module,workflow,results)); }
   else if (module.module_key === "alfa.opportunities" && workflowReady) {
     renderAlfaOpportunitiesWorkspace(content,module,workflow,results);
