@@ -2948,24 +2948,6 @@ async function loadDashboard() {
   }
 }
 
-$("google-login").addEventListener("click", async () => {
-  const button = $("google-login");
-  const message = $("login-message");
-  button.disabled = true;
-  message.textContent = "در حال انتقال امن به Google…";
-  try {
-    const redirectTo = new URL("./", window.location.href).href;
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo }
-    });
-    if (error) throw error;
-  } catch (error) {
-    message.textContent = "ورود با Google ناموفق بود: " + (error.message || "خطای ناشناخته");
-    button.disabled = false;
-  }
-});
-
 $("login-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const button = $("login-form").querySelector("button[type=submit]");
