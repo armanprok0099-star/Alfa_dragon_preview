@@ -2703,14 +2703,14 @@ async function loadDashboard({forceRefresh=false} = {}) {
       const cached=localStorage.getItem(REGISTRY_CACHE_KEY);
       if(cached){
         const parsed=JSON.parse(cached);
-        if(parsed.version===REGISTRY_CACHE_KEY && Array.isArray(parsed.payload?.modules) && Array.isArray(parsed.payload?.workflows)) result=parsed.payload;
+        if(parsed.version===REGISTRY_CACHE_KEY && Array.isArray(parsed.modules) && Array.isArray(parsed.workflows)) result={modules:parsed.modules,workflows:parsed.workflows,ready:true,table_checks:[]};
       }
     }catch(error){ try{localStorage.removeItem(REGISTRY_CACHE_KEY);}catch{} }
   }
   if(!result){
     result=await api({action:"bootstrap"});
     if(!Array.isArray(result.modules)||!Array.isArray(result.workflows)) throw new Error("پاسخ bootstrap ناقص است.");
-    try{localStorage.setItem(REGISTRY_CACHE_KEY,JSON.stringify({version:REGISTRY_CACHE_KEY,cached_at:new Date().toISOString(),payload:result}));}
+    try{localStorage.setItem(REGISTRY_CACHE_KEY,JSON.stringify({version:REGISTRY_CACHE_KEY,cached_at:new Date().toISOString(),modules:result.modules,workflows:result.workflows}));}
     catch(error){console.warn("ذخیرهٔ ساختار در حافظهٔ محلی ناموفق بود:",error);}
   }
   if(!Array.isArray(result.modules)||!Array.isArray(result.workflows)) throw new Error("نسخهٔ ذخیره‌شدهٔ ساختار داشبورد معتبر نیست.");
