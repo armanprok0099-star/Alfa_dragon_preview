@@ -2284,10 +2284,14 @@ function renderOperationalCockpit(content,module,workflow,results){
 
 function applyModuleBackdrop(module, workflow) {
   const presentation = workflow?.workflow?.ui_presentation || workflow?.ui_presentation || {};
-  const photo = presentation.background_image || moduleArt(module)[2];
+  const requestedPhoto = presentation.background_image || moduleArt(module)[2];
+  const photoIsBundled = typeof requestedPhoto === "string" && (/^\.\/assets\//.test(requestedPhoto) || /^\/assets\//.test(requestedPhoto));
   const panel = $("module-panel");
   panel.classList.add("has-module-backdrop");
-  panel.style.setProperty("--module-backdrop-image", 'url("' + photo + '")');
+  // Only bundled local images are loaded. External metadata URLs are intentionally ignored
+  // until the user's uploaded visual assets have been copied into the app package.
+  panel.style.setProperty("--module-backdrop-image", photoIsBundled ? 'url("' + requestedPhoto + '")' : "none");
+  panel.dataset.backgroundAssetStatus = photoIsBundled ? "bundled" : "pending-local-asset";
   panel.style.setProperty("--module-accent", presentation.accent || "#9dffcf");
   panel.dataset.visualKey = module.module_key;
   panel.dataset.workspacePattern = presentation.workspace_pattern || "profile_workbench";
