@@ -1337,3 +1337,56 @@ h1 em{color:var(--champagne)}
     width:50px!important;height:50px!important;
   }
 }
+
+
+/* Per-submodule cinematic workspace backgrounds and interactive workflow rail. */
+.module-panel.has-module-backdrop{
+  background-image:linear-gradient(135deg,rgba(6,10,11,.94),rgba(7,12,13,.88) 58%,rgba(8,12,13,.94)),var(--module-backdrop-image);
+  background-size:cover;background-position:center;background-repeat:no-repeat;
+  border-color:color-mix(in srgb,var(--module-accent,#9dffcf) 45%,transparent);
+}
+.module-panel.has-module-backdrop .specialized-flow{
+  border-color:color-mix(in srgb,var(--module-accent,#9dffcf) 55%,transparent);
+  box-shadow:0 16px 42px #000b,inset 0 1px #ffffff18;
+}
+.workflow-stage-navigator{margin:12px 0 16px;padding:14px;border:1px solid color-mix(in srgb,var(--module-accent,#9dffcf) 40%,transparent);border-radius:16px;background:linear-gradient(135deg,#111b1bdf,#080d0eeb);box-shadow:0 10px 28px #0008}
+.workflow-stage-navigator>h4{margin:0 0 10px;color:var(--module-accent,#9dffcf);font-size:13px}
+.workflow-stage-rail{display:flex;gap:8px;overflow-x:auto;padding:3px 1px 10px;scroll-snap-type:x proximity}
+.workflow-stage-chip{flex:0 0 auto;min-width:118px;max-width:180px;display:grid;gap:5px;text-align:right;padding:10px;border:1px solid #d6c18d66;border-radius:12px;background:#111719;color:#e8efeb;scroll-snap-align:start;cursor:pointer}
+.workflow-stage-chip small{font-size:9px;color:#b5c3bd}
+.workflow-stage-chip b{font-size:11px;line-height:1.6}
+.workflow-stage-chip.is-active{border-color:var(--module-accent,#9dffcf);background:linear-gradient(130deg,#1c3029,#111719);box-shadow:0 0 0 1px color-mix(in srgb,var(--module-accent,#9dffcf) 28%,transparent),0 0 18px #4fffb022}
+.workflow-stage-detail{display:grid;gap:7px;padding:12px;border-radius:12px;background:#ffffff08;border:1px solid #ffffff14}
+.workflow-stage-detail>b{color:#f3e5c4;font-size:13px}
+.workflow-stage-detail>p{margin:0;color:#d4ded8;font-size:12px;line-height:1.9}
+.workflow-stage-detail>small{color:#9eaaa5;font-size:10px;line-height:1.8}
+.workflow-stage-controls{display:flex;gap:8px;flex-wrap:wrap}
+.workflow-stage-controls button{width:auto;margin:0;padding:9px 12px;font-size:11px}
+.workflow-stage-controls button:disabled{opacity:.42;cursor:not-allowed}
+.workflow-stage-target{outline:2px solid var(--module-accent,#9dffcf)!important;outline-offset:3px;box-shadow:0 0 0 5px #9dffcf22!important;transition:outline-color .2s,box-shadow .2s}
+#taj-operator-invite{width:auto;margin:0;padding:10px 12px;font-size:11px;white-space:nowrap;border-color:#9dffcf88;color:#dfffee}
+.record-profile-actions{display:flex;flex-wrap:wrap;gap:7px;grid-column:2/-1;position:relative;z-index:1}
+.record-profile-action{width:auto;margin:0;padding:7px 10px;font-size:10px}
+.record-profile-related{grid-column:1/-1;margin-top:8px;padding:8px;border-top:1px solid #10171933}
+.record-profile-related>summary{cursor:pointer;font-size:10px;font-weight:700;color:#1b3d30}
+.record-profile-related-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #10171922;color:#17211e;font-size:10px}
+.record-profile-related-row small{color:#4d5b55}
+@media(max-width:680px){
+  .top-actions{gap:7px}
+  #taj-operator-invite{padding:8px 9px;font-size:9px}
+  .workflow-stage-chip{min-width:108px}
+  .workflow-stage-controls{display:grid;grid-template-columns:1fr}
+  .workflow-stage-controls button{width:100%}
+}
+
+
+/* Customer casefile order history inside the TAJ CRM profile. */
+.history-orders-panel{margin-top:12px;padding:10px 12px;border:1px solid #d6c18d66;border-radius:12px;background:#0b1111aa}
+.history-orders-panel>summary,.history-order-items>summary{cursor:pointer;color:var(--mint);font-size:11px;font-weight:700}
+.history-order-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;align-items:center;padding:10px 0;border-bottom:1px solid #ffffff18}
+.history-order-row>b{color:#f0dfbd;font-size:11px}
+.history-order-row>span,.history-order-row>strong{font-size:10px;color:#d4ded8}
+.history-order-items{grid-column:1/-1;padding:7px 10px;border-radius:8px;background:#ffffff08}
+.history-order-items p{margin:5px 0;color:#c5d0ca;font-size:10px;line-height:1.8}
+.history-order-action{width:auto;margin:10px 0 0;padding:8px 12px;font-size:11px}
+@media(max-width:600px){.history-order-row{grid-template-columns:1fr 1fr}.history-order-row>strong{grid-column:1/-1}}
