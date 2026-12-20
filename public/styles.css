@@ -1390,3 +1390,5 @@ h1 em{color:var(--champagne)}
 .history-order-items p{margin:5px 0;color:#c5d0ca;font-size:10px;line-height:1.8}
 .history-order-action{width:auto;margin:10px 0 0;padding:8px 12px;font-size:11px}
 @media(max-width:600px){.history-order-row{grid-template-columns:1fr 1fr}.history-order-row>strong{grid-column:1/-1}}
+
+.history-last-order{margin:10px 0;padding:9px 11px;border-right:2px solid var(--mint);border-radius:8px;background:#9dffcf12;color:#d7e9df;font-size:11px;line-height:1.9}
