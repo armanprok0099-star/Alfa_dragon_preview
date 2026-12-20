@@ -1121,7 +1121,8 @@ function renderProfileRecordCards(rows, keys, tableName, module=null, allResults
   rows.slice(0,20).forEach((row,index)=>{
     const card=make("article","record-profile-card");
     const avatar=make("div","record-profile-avatar");
-    const identityKey=keys.find(k=>!["id","organization_id","created_at","updated_at","user_id"].includes(k))||keys[0];
+    const preferredIdentity=tableName==="cafes"?"name":tableName==="invoices"?"customer_name_snapshot":tableName==="products"?"name":tableName==="product_price_versions"?"price_label":null;
+    const identityKey=(preferredIdentity&&keys.includes(preferredIdentity))?preferredIdentity:(keys.find(k=>!["id","organization_id","created_at","updated_at","user_id"].includes(k))||keys[0]);
     const identity=String(row[identityKey]??"رکورد "+(index+1));
     avatar.textContent=identity.trim().slice(0,1)||"•";
     const main=make("div","record-profile-main");
@@ -1129,7 +1130,9 @@ function renderProfileRecordCards(rows, keys, tableName, module=null, allResults
     head.append(make("b","record-profile-name",identity),make("small","record-profile-index","رکورد "+(index+1)));
     main.append(head);
     const meta=make("div","record-profile-meta");
-    keys.filter(k=>k!==identityKey&&!["id","organization_id","created_at","updated_at","user_id"].includes(k)).slice(0,3).forEach(k=>{
+    const preferredMeta=tableName==="invoices"?["invoice_number","issue_date","status","total","delivery_date"]:tableName==="cafes"?["phone","neighborhood","monthly_consumption_kg","current_supplier"]:tableName==="products"?["group_code","product_type","default_unit","is_active"]:null;
+    const metaKeys=preferredMeta?preferredMeta.filter(k=>k!==identityKey&&keys.includes(k)).slice(0,3):keys.filter(k=>k!==identityKey&&!["id","organization_id","created_at","updated_at","user_id"].includes(k)).slice(0,3);
+    metaKeys.forEach(k=>{
       const item=make("span","record-profile-chip");
       item.append(make("small","",k),make("b","",formatFieldForUi(k,row[k])));
       meta.append(item);
