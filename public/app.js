@@ -9,7 +9,7 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
 });
 
 const $ = (id) => document.getElementById(id);
-const state = { modules: [], workflows: [], session: null, bootstrap: null, requestId: 0, accessProfile: "full" };
+const state = { modules: [], workflows: [], session: null, bootstrap: null, requestId: 0, accessProfile: "full", isOrgOwner: false };
 
 function setConnection(label, ok = false) {
   $("connection").lastChild.textContent = " " + label;
@@ -157,6 +157,7 @@ function showApp(session) {
   $("logout").classList.remove("hidden");
   $("user-label").textContent = session.user?.email || "کاربر تأییدشده";
   setConnection("نشست احراز هویت‌شده", true);
+  refreshTajOperatorInviteControl(session).catch(()=>{});
 }
 function showLogin() {
   state.session = null;
@@ -166,6 +167,8 @@ function showLogin() {
   $("login-view").classList.remove("hidden");
   $("app-view").classList.add("hidden");
   $("logout").classList.add("hidden");
+  $("taj-operator-invite")?.classList.add("hidden");
+  state.isOrgOwner = false;
   setConnection("در انتظار ورود");
 }
 
@@ -326,7 +329,8 @@ function moduleArt(module) {
     "linear-gradient(145deg,#303238,#666a70)"
   ];
   const score = Array.from(module.module_key).reduce((sum,ch)=>sum+ch.charCodeAt(0),0);
-  const photo = MODULE_PHOTOS[key] || MODULE_PHOTOS.default;
+  const workflow = state.workflows.find(item=>item.module_key===module.module_key);
+  const photo = (workflow?.workflow?.ui_presentation || workflow?.ui_presentation)?.background_image || MODULE_PHOTOS[key] || MODULE_PHOTOS.default;
   return [palettes[score%palettes.length],art[1],photo];
 }
 function makeModuleCircle(module, root=false) {
@@ -356,6 +360,9 @@ function renderRoots() {
   grid.className = "root-grid orbit-root-grid orbit-home";
   $("app-view").classList.add("dashboard-root-view");
   $("module-panel").removeAttribute("data-module-key");
+  $("module-panel").classList.remove("has-module-backdrop");
+  $("module-panel").style.removeProperty("--module-backdrop-image");
+  $("module-panel").style.removeProperty("--module-accent");
   grid.classList.remove("hidden","root-focused");
   $("module-panel").classList.add("hidden");
   $("app-view").classList.add("orbit-app");
@@ -635,25 +642,6 @@ async function renderDeviceManagementPanel(list,orgId){
       row.append(download);panel.append(row);
     });
     if(!(documents||[]).length)panel.append(make("p","mission-hub-muted","هنوز گزارش PDF ذخیره‌شده‌ای وجود ندارد."));
-    const {data:authData}=await supabase.auth.getUser();
-    if(authData?.user){
-      const {data:membership}=await supabase.from("organization_members").select("role").eq("organization_id",orgId).eq("user_id",authData.user.id).maybeSingle();
-      if(membership?.role==="owner"){
-        panel.append(make("h4","","دسترسی همکار"));
-        const inviteButton=make("button","ghost section-pdf-button","ارسال دعوت‌نامه حساب TAJ همکار");inviteButton.type="button";
-        const inviteMessage=make("p","data-meta section-pdf-message","");
-        inviteButton.addEventListener("click",async()=>{
-          inviteButton.disabled=true;inviteMessage.textContent="در حال بررسی مالکیت و ارسال دعوت‌نامه…";
-          try{
-            const {data,error}=await supabase.functions.invoke("alfa-taj-operator-invite",{body:{}});
-            if(error)throw error;
-            inviteMessage.textContent=data?.message||"درخواست دعوت ثبت شد.";
-          }catch(error){inviteMessage.textContent="دعوت همکار انجام نشد: "+(error.message||"خطا");}
-          finally{inviteButton.disabled=false;}
-        });
-        panel.append(inviteButton,inviteMessage);
-      }
-    }
   }catch(error){panel.append(make("p","mission-hub-warning","خواندن دستگاه‌ها، فایل‌ها یا گزارش‌ها ناموفق بود: "+(error.message||"خطا")));}
   list.append(panel);
 }
@@ -1127,7 +1115,7 @@ async function generateSectionPdf(module,tableName,organizationId,button,message
     button.disabled=false;
   }
 }
-function renderProfileRecordCards(rows, keys, tableName) {
+function renderProfileRecordCards(rows, keys, tableName, module=null, allResults=[]) {
   const section=make("section","record-profile-grid");
   section.setAttribute("aria-label","کارت‌های پروفایل "+tableName);
   rows.slice(0,20).forEach((row,index)=>{
@@ -1158,6 +1146,51 @@ function renderProfileRecordCards(rows, keys, tableName) {
     });
     details.append(body);
     card.append(avatar,main,details);
+    if(tableName==="cafes") {
+      const invoiceRows=allResults.find(item=>item.table==="invoices")?.result?.rows||[];
+      const relatedInvoices=invoiceRows.filter(invoice=>invoice.cafe_id===row.id || (invoice.customer_name_snapshot&&invoice.customer_name_snapshot===row.name));
+      const actions=make("div","record-profile-actions");
+      const orders=make("details","record-profile-related");
+      const ordersSummary=make("summary","","سفارش‌ها و فاکتورهای این مشتری • "+relatedInvoices.length);
+      orders.append(ordersSummary);
+      if(relatedInvoices.length) relatedInvoices.slice(0,8).forEach(invoice=>{
+        const item=make("article","record-profile-related-row");
+        item.append(make("b","","فاکتور "+(invoice.invoice_number??"—")),make("span","",formatPersianDate(invoice.issue_date,false)),make("small","",String(invoice.status||"وضعیت ثبت نشده")+" • "+formatFieldForUi("total",invoice.total)));
+        orders.append(item);
+      });
+      else orders.append(make("small","muted","فاکتوری در منابع بارگذاری‌شده برای این مشتری پیدا نشد."));
+      details.append(orders);
+      const createOrder=make("button","ghost record-profile-action","ثبت سفارش جدید");
+      createOrder.type="button";
+      createOrder.addEventListener("click",()=>{
+        const sales=state.modules.find(item=>item.module_key==="taj.sales"&&item.is_enabled);
+        if(sales) openModule(sales); else showMessage("زیرماژول فروش در ساختار فعال پیدا نشد.");
+      });
+      actions.append(createOrder);
+      card.append(actions);
+    }
+    if(tableName==="invoices") {
+      const invoiceItems=allResults.find(item=>item.table==="invoice_items")?.result?.rows||[];
+      const relatedItems=invoiceItems.filter(item=>item.invoice_id===row.id);
+      const itemDetails=make("details","record-profile-related");
+      itemDetails.append(make("summary","","اقلام فاکتور • "+relatedItems.length));
+      if(relatedItems.length) relatedItems.forEach(item=>{
+        const line=make("article","record-profile-related-row");
+        line.append(make("b","",item.product_name_snapshot||item.product_name||item.product_id||"قلم فاکتور"),make("span","", "تعداد: "+(item.quantity??"—")),make("small","", "قیمت واحد: "+(item.unit_price??"—")+" • جمع: "+(item.line_total??"—")));
+        itemDetails.append(line);
+      });
+      else itemDetails.append(make("small","muted","قلم فاکتوری برای این شناسه در منابع بارگذاری‌شده پیدا نشد."));
+      details.append(itemDetails);
+      const actions=make("div","record-profile-actions");
+      const customer=make("button","ghost record-profile-action","باز کردن CRM مشتری");
+      customer.type="button";
+      customer.addEventListener("click",()=>{
+        const crm=state.modules.find(item=>item.module_key==="taj.crm"&&item.is_enabled);
+        if(crm) openModule(crm);
+      });
+      actions.append(customer);
+      card.append(actions);
+    }
     section.append(card);
   });
   return section;
@@ -1191,20 +1224,21 @@ function renderReadTable(tableName, result, module=null, workflow=null, allResul
     card.append(make("p", "empty-state", "در این جدول رکوردی برای نمایش وجود ندارد."));
     return card;
   }
-  const keys = [...new Set(rows.flatMap(row => Object.keys(row)))].slice(0, 8);
-  card.append(renderProfileRecordCards(rows, keys, tableName));
+  const keys = [...new Set(rows.flatMap(row => Object.keys(row)))];
+  card.append(renderProfileRecordCards(rows, keys, tableName, module, allResults));
   const archive=make("details","record-table-archive");
   archive.append(make("summary","","نمایش جدول کامل و فنی"));
   const wrap = make("div", "table-scroll");
   const table = make("table", "live-table");
   const thead = document.createElement("thead");
   const trh = document.createElement("tr");
-  for (const key of keys) trh.append(make("th", "", key));
+  const archiveKeys = keys.slice(0, 8);
+  for (const key of archiveKeys) trh.append(make("th", "", key));
   thead.append(trh);
   const tbody = document.createElement("tbody");
   for (const row of rows.slice(0, 20)) {
     const tr = document.createElement("tr");
-    for (const key of keys) {
+    for (const key of archiveKeys) {
       let value = formatFieldForUi(key,row[key]);
       if (typeof value === "string" && value.length > 180) value = value.slice(0,177) + "…";
       tr.append(make("td","",value));
@@ -1266,6 +1300,8 @@ function addField(parent, labelText, name, type = "text", required = false, opti
 function createCrmWorkspace(content, module, results) {
   const tables = Object.fromEntries(results.map(x => [x.table, x.result.rows || []]));
   const cafes = tables.cafes || [];
+  const invoices = tables.invoices || [];
+  const invoiceItems = tables.invoice_items || [];
   const contacts = tables.customer_contacts || [];
   const allReports = tables.visit_reports || [];
   const finalReports = (allReports.length ? allReports : (tables.taj_crm_visit_reports_default || []))
@@ -1423,6 +1459,32 @@ function createCrmWorkspace(content, module, results) {
     profileCard.append(make("p","", "تأمین‌کننده فعلی: "+(profile.current_supplier||"ثبت نشده")));
     const latestGrade=reports.slice().sort((a,b)=>String(b.finalized_at||b.created_at||"").localeCompare(String(a.finalized_at||a.created_at||"")))[0]?.cafe_grade_snapshot;
     profileCard.append(make("p","", "سطح کافه: "+(selected.cafe_grade_snapshot||latestGrade||"در گزارش‌های قبلی ثبت نشده")));
+    const customerOrders=invoices.filter(invoice=>invoice.cafe_id===cafe.id || (invoice.customer_name_snapshot&&invoice.customer_name_snapshot===profile.name));
+    const ordersPanel=make("details","history-orders-panel");
+    ordersPanel.append(make("summary","","سوابق سفارش و فاکتور • "+customerOrders.length));
+    if(customerOrders.length){
+      customerOrders.slice().sort((a,b)=>String(b.issue_date||"").localeCompare(String(a.issue_date||""))).forEach(invoice=>{
+        const order=make("article","history-order-row");
+        order.append(make("b","","فاکتور "+(invoice.invoice_number??"—")));
+        order.append(make("span","",formatPersianDate(invoice.issue_date,false)+" • "+(invoice.status||"وضعیت ثبت نشده")));
+        order.append(make("strong","",String(invoice.total??"—")+" "+(invoice.currency||"")));
+        const items=invoiceItems.filter(item=>item.invoice_id===invoice.id);
+        const itemList=make("details","history-order-items");
+        itemList.append(make("summary","","اقلام فاکتور • "+items.length));
+        if(items.length)items.forEach(item=>itemList.append(make("p","",String(item.product_name_snapshot||"محصول")+" • "+(item.quantity??"—")+" "+(item.unit||"")+" • "+(item.line_total??"—"))));
+        else itemList.append(make("small","muted","اقلامی در داده‌های قابل‌دسترسی برای این فاکتور پیدا نشد."));
+        order.append(itemList);
+        ordersPanel.append(order);
+      });
+    }else ordersPanel.append(make("small","muted","در سوابق قابل‌دسترسی فاکتوری برای این مشتری ثبت نشده است."));
+    profileCard.append(ordersPanel);
+    const orderAction=make("button","ghost history-order-action","ثبت سفارش جدید");
+    orderAction.type="button";
+    orderAction.addEventListener("click",()=>{
+      const sales=state.modules.find(item=>item.module_key==="taj.sales"&&item.is_enabled);
+      if(sales)openModule(sales);else showMessage("زیرماژول فروش در ساختار فعال پیدا نشد.");
+    });
+    profileCard.append(orderAction);
     historyBody.append(profileCard);
     const reportCard=make("section","history-selected-report");
     reportCard.append(make("h6","","گزارش انتخاب‌شده • "+jalali(selected.created_at||selected.visit_date).label));
@@ -2704,7 +2766,7 @@ function renderOperationalCockpit(content,module,workflow,results){
     else showMessage("برای این بخش جدول منبع قابل نمایش وجود ندارد.");
   });
   actions.append(source);
-  const related=Array.isArray(workflow.specialized_flow?.related_modules)?workflow.specialized_flow.related_modules:[];
+  const related=Array.isArray(workflow.workflow?.specialized_flow?.related_modules)?workflow.workflow.specialized_flow.related_modules:[];
   related.slice(0,4).forEach(key=>{
     const target=state.modules.find(x=>x.module_key===key&&x.is_enabled);
     if(!target||target.module_key===module.module_key)return;
@@ -2726,7 +2788,7 @@ function renderOperationalCockpit(content,module,workflow,results){
     }
   });
   if(pdfGroup.childElementCount)section.append(pdfGroup);
-  const rules=workflow.specialized_flow?.validation_rules||[];
+  const rules=workflow.workflow?.specialized_flow?.validation_rules||[];
   if(rules.length){
     const checks=make("div","domain-cockpit-guards");
     checks.append(make("h4","","دروازه‌های کنترل کیفیت"));
@@ -2737,10 +2799,23 @@ function renderOperationalCockpit(content,module,workflow,results){
   content.append(section);
 }
 
+function applyModuleBackdrop(module, workflow) {
+  const presentation = workflow?.workflow?.ui_presentation || workflow?.ui_presentation || {};
+  const photo = presentation.background_image || moduleArt(module)[2];
+  const panel = $("module-panel");
+  panel.classList.add("has-module-backdrop");
+  panel.style.setProperty("--module-backdrop-image", 'url("' + photo + '")');
+  panel.style.setProperty("--module-accent", presentation.accent || "#9dffcf");
+  panel.dataset.visualKey = module.module_key;
+  panel.dataset.workspacePattern = presentation.workspace_pattern || "profile_workbench";
+}
+
 function renderSpecializedFlow(content, module, workflow) {
-  const flow = workflow.specialized_flow;
-  if (!flow || flow.contract_version !== "1.0.0") return;
+  const flow = workflow.workflow?.specialized_flow || workflow.specialized_flow || {};
+  const workflowStages = Array.isArray(workflow.workflow?.stages) ? workflow.workflow.stages : [];
+  if ((!flow || flow.contract_version !== "1.0.0") && !workflowStages.length) return;
   const section = make("section", "specialized-flow");
+  section.dataset.moduleKey = module.module_key;
   const heading = make("div", "specialized-flow-heading");
   heading.append(
     make("div", "specialized-flow-kicker", "SPECIALIZED WORKFLOW"),
@@ -2753,6 +2828,76 @@ function renderSpecializedFlow(content, module, workflow) {
     ? "این زیرماژول فقط خواندنی است؛ هیچ تغییری در داده‌ها ثبت نمی‌شود."
     : "سیاست ثبت تأییدمحور است؛ هر تغییر ابتدا پیش‌نمایش می‌شود و بدون تأیید نهایی ذخیره نخواهد شد.";
   section.append(make("p", "specialized-flow-policy", policyText));
+
+  const stageDefinitions = workflowStages.length ? workflowStages :
+    (Array.isArray(flow.execution_sequence) ? flow.execution_sequence.map((label,index)=>({id:"step_"+(index+1),label,interaction:"in_place"})) : []);
+  if (stageDefinitions.length) {
+    const navigator = make("section","workflow-stage-navigator");
+    navigator.append(make("h4","","مسیر عملیاتی این زیرماژول"));
+    const rail = make("div","workflow-stage-rail");
+    const detail = make("div","workflow-stage-detail");
+    const detailTitle = make("b","","");
+    const detailText = make("p","","");
+    const detailMeta = make("small","","");
+    const controls = make("div","workflow-stage-controls");
+    const jump = make("button","ghost workflow-stage-jump","رفتن به بخش مرتبط");
+    jump.type="button";
+    const next = make("button","primary workflow-stage-next","مرحله بعد");
+    next.type="button";
+    controls.append(jump,next);
+    detail.append(detailTitle,detailText,detailMeta,controls);
+    let activeStage = 0;
+    const sequence = Array.isArray(flow.execution_sequence) ? flow.execution_sequence : [];
+    const stageButtons = stageDefinitions.map((stage,index)=>{
+      const button=make("button","workflow-stage-chip");
+      button.type="button";
+      button.append(make("small","","مرحله "+String(index+1).padStart(2,"0")),make("b","",stage.label||stage.id||("مرحله "+(index+1))));
+      button.addEventListener("click",()=>selectStage(index));
+      rail.append(button);
+      return button;
+    });
+    function stageTarget(stage) {
+      const id=String(stage.id||"").toLowerCase();
+      const entry=workflow.workflow?.operational_contract?.entry_table;
+      const byEntry=entry ? Array.from(content.querySelectorAll("[data-entry-table]")).find(el=>el.dataset.entryTable===entry) : null;
+      const cards=Array.from(content.querySelectorAll(".data-table-card"));
+      if(/history|archive|timeline/.test(id)) {
+        const preferred=cards.find(el=>/visit_reports|invoices|product_price_versions|operation_events|customer_followups/.test(el.dataset.tableName||""));
+        return preferred || content.querySelector(".crm-history-panel") || cards[0] || null;
+      }
+      if(/new_visit|visit_report|area|date_area|route|stop/.test(id)) return content.querySelector(".crm-area-panel,.crm-rows-panel,.operational-workspace") || byEntry || null;
+      if(/customer|profile|contact|account/.test(id)) return content.querySelector(".record-profile-grid,.crm-history-panel") || byEntry || cards[0] || null;
+      if(/draft|review|confirm|finalize|save|edit|items|quote_lines|need_capture|income_expense|checkin|study_session|log/.test(id)) return content.querySelector(".operational-workspace,.crm-rows-panel,.crm-review") || byEntry || null;
+      if(/browse|overview|list|directory|filters|goals|plan|today|opportunity|supplier/.test(id)) return byEntry || cards[0] || content.querySelector(".domain-operational-cockpit") || null;
+      return byEntry || content.querySelector(".domain-operational-cockpit") || cards[0] || null;
+    }
+    function selectStage(index) {
+      activeStage=Math.max(0,Math.min(index,stageDefinitions.length-1));
+      stageButtons.forEach((button,i)=>button.classList.toggle("is-active",i===activeStage));
+      const stage=stageDefinitions[activeStage]||{};
+      detailTitle.textContent=stage.label||stage.id||"مرحله";
+      const from=Math.floor(activeStage*sequence.length/Math.max(1,stageDefinitions.length));
+      const to=Math.max(from+1,Math.floor((activeStage+1)*sequence.length/Math.max(1,stageDefinitions.length)));
+      const mapped=sequence.slice(from,to);
+      detailText.textContent=mapped.length?mapped.join(" • "):(stage.description||"این مرحله بر اساس گردش‌کار ثبت‌شده انتخاب شده است؛ تغییر داده فقط در فرم مجاز و پس از تأیید نهایی انجام می‌شود.");
+      detailMeta.textContent=stage.interaction==="final_confirmation"?"دروازه تأیید نهایی — هیچ تغییری بدون اقدام صریح کاربر ذخیره نمی‌شود.":"ناوبری محلی؛ انتخاب مرحله به‌تنهایی هیچ داده‌ای را تغییر نمی‌دهد.";
+      const target=stageTarget(stage);
+      jump.disabled=!target;
+      jump.textContent=target?"رفتن به بخش مرتبط":"بخش اجرایی هنوز در این صفحه در دسترس نیست";
+      next.disabled=activeStage===stageDefinitions.length-1;
+    }
+    jump.addEventListener("click",()=>{
+      const target=stageTarget(stageDefinitions[activeStage]||{});
+      if(!target)return;
+      target.scrollIntoView({behavior:"smooth",block:"center"});
+      target.classList.add("workflow-stage-target");
+      setTimeout(()=>target.classList.remove("workflow-stage-target"),1500);
+    });
+    next.addEventListener("click",()=>selectStage(activeStage+1));
+    navigator.append(rail,detail);
+    section.append(navigator);
+    selectStage(0);
+  }
 
   const stages = Array.isArray(flow.execution_sequence) ? flow.execution_sequence : [];
   if (stages.length) {
@@ -2836,8 +2981,9 @@ async function openModule(module) {
     content.append(make("p", "message", "برای این زیرپنل Workflow فعال پیدا نشد."));
     return;
   }
+  applyModuleBackdrop(module, workflow);
   const policyLabel = workflow.write_policy === "read_only" ? "فقط خواندنی" : "ثبت با تأیید نهایی";
-  const contractVersion = workflow.specialized_flow?.contract_version || "بدون قرارداد تخصصی";
+  const contractVersion = workflow.workflow?.specialized_flow?.contract_version || workflow.specialized_flow?.contract_version || "بدون قرارداد تخصصی";
   $("module-subtitle").textContent = "Workflow v" + workflow.workflow_version + " • قرارداد " + contractVersion + " • سیاست: " + policyLabel;
   renderSpecializedFlow(content, module, workflow);
 
@@ -2982,6 +3128,44 @@ $("back-home").addEventListener("click", () => {
   $("module-panel").classList.add("hidden");
   $("root-grid").classList.remove("hidden","selected-root-view");
   $("root-grid").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+
+async function refreshTajOperatorInviteControl(session) {
+  const button=$("taj-operator-invite");
+  if(!button)return;
+  button.classList.add("hidden");
+  state.isOrgOwner=false;
+  if(!session?.user?.id || session.user.app_metadata?.dashboard_role==="taj_operator")return;
+  const {data,error}=await supabase.from("organization_members")
+    .select("role,status")
+    .eq("user_id",session.user.id)
+    .eq("role","owner")
+    .eq("status","active")
+    .limit(1);
+  if(error) return;
+  state.isOrgOwner=Array.isArray(data)&&data.length>0;
+  if(state.isOrgOwner)button.classList.remove("hidden");
+}
+
+$("taj-operator-invite").addEventListener("click",async()=>{
+  const button=$("taj-operator-invite");
+  if(!state.session||!state.isOrgOwner)return;
+  if(!window.confirm("دعوت‌نامه ورود با دسترسی محدود به TAJ برای Zahramirsaeedi82@gmail.com ارسال شود؟"))return;
+  button.disabled=true;
+  const previous=button.textContent;
+  button.textContent="در حال ارسال دعوت‌نامه…";
+  try{
+    const {data,error}=await supabase.functions.invoke("alfa-taj-operator-invite",{body:{action:"invite"}});
+    if(error)throw error;
+    if(data?.error)throw new Error(data.error);
+    showMessage(data?.message||"درخواست دعوت اجرا شد؛ وضعیت را بررسی کن.");
+    button.textContent=data?.status==="invitation_sent"?"دعوت‌نامه ارسال شد":"همگام‌سازی حساب انجام شد";
+  }catch(error){
+    showMessage("ارسال دعوت‌نامه ناموفق بود: "+(error.message||"خطای نامشخص"));
+    button.textContent=previous;
+  }finally{
+    button.disabled=false;
+  }
 });
 
 let authLoadInProgress = false;
