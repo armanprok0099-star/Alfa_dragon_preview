@@ -25,8 +25,9 @@ begin
   if exists(select 1 from public.product_price_versions v
     where v.organization_id=p_organization_id and v.product_id=p_product_id
       and lower(v.price_label)=lower(btrim(p_price_label)) and lower(v.unit)=lower(btrim(p_unit))
-      and upper(coalesce(v.currency,''))=upper(btrim(p_currency)) and v.effective_from>=p_effective_from) then
-    raise exception 'EFFECTIVE_DATE_MUST_FOLLOW_PREVIOUS_VERSION';
+      and upper(coalesce(v.currency,''))=upper(btrim(p_currency))
+      and v.is_current=true and v.effective_from>=p_effective_from) then
+    raise exception 'EFFECTIVE_DATE_MUST_FOLLOW_CURRENT_VERSION';
   end if;
   update public.product_price_versions v set is_current=false,effective_to=p_effective_from-1,updated_by=auth.uid()
     where v.organization_id=p_organization_id and v.product_id=p_product_id
