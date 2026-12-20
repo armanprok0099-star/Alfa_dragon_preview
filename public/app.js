@@ -1459,7 +1459,15 @@ function createCrmWorkspace(content, module, results) {
     profileCard.append(make("p","", "تأمین‌کننده فعلی: "+(profile.current_supplier||"ثبت نشده")));
     const latestGrade=reports.slice().sort((a,b)=>String(b.finalized_at||b.created_at||"").localeCompare(String(a.finalized_at||a.created_at||"")))[0]?.cafe_grade_snapshot;
     profileCard.append(make("p","", "سطح کافه: "+(selected.cafe_grade_snapshot||latestGrade||"در گزارش‌های قبلی ثبت نشده")));
-    const customerOrders=invoices.filter(invoice=>invoice.cafe_id===cafe.id || (invoice.customer_name_snapshot&&invoice.customer_name_snapshot===profile.name));
+    const customerOrders=invoices.filter(invoice=>invoice.cafe_id===cafe.id || (invoice.customer_name_snapshot&&invoice.customer_name_snapshot===(profile.name||cafe.name)));
+    const latestOrder=customerOrders.slice().sort((a,b)=>String(b.issue_date||"").localeCompare(String(a.issue_date||"")))[0];
+    if(latestOrder?.issue_date){
+      const lastOrderDate=new Date(String(latestOrder.issue_date).slice(0,10)+"T12:00:00+03:30");
+      const elapsedDays=Number.isNaN(lastOrderDate.getTime())?"نامشخص":Math.max(0,Math.floor((Date.now()-lastOrderDate.getTime())/86400000));
+      profileCard.append(make("p","history-last-order","آخرین سفارش: "+formatPersianDate(latestOrder.issue_date,false)+" • فاصله از آخرین سفارش: "+elapsedDays+" روز • فاکتور "+(latestOrder.invoice_number??"—")));
+    }else{
+      profileCard.append(make("p","history-last-order","آخرین سفارش ثبت‌شده: ندارد"));
+    }
     const ordersPanel=make("details","history-orders-panel");
     ordersPanel.append(make("summary","","سوابق سفارش و فاکتور • "+customerOrders.length));
     if(customerOrders.length){
@@ -1950,8 +1958,8 @@ function createProductsWorkspace(content, module, results) {
   const priceRows=Array.isArray(priceResult?.rows)?priceResult.rows:[];
   const priceSection=make("section","operational-workspace");
   priceSection.dataset.entryTable="product_price_versions";
-  priceSection.append(make("h3","","ثبت قیمت اولیه محصول"));
-  priceSection.append(make("p","message","این فرم فقط قیمت اولیه با ترکیب جدیدِ محصول/برچسب/واحد/ارز را ثبت می‌کند. جایگزینی قیمت جاری تا زمان فراهم شدن عملیات اتمیکِ حفظ تاریخچه غیرفعال است."));
+  priceSection.append(make("h3","","ثبت یا به‌روزرسانی نسخه قیمت محصول"));
+  priceSection.append(make("p","message","هر تغییر قیمت به‌صورت نسخه جدید ثبت می‌شود؛ نسخه جاری قبلی به‌طور اتمیک بسته می‌شود و تاریخچه حذف یا بازنویسی نمی‌شود."));
   if(!products.length){
     priceSection.append(make("p","empty-state","برای ثبت قیمت ابتدا یک محصول ایجاد کن."));
   }else{
@@ -1978,19 +1986,33 @@ function createProductsWorkspace(content, module, results) {
     pf.addEventListener("submit",e=>{
       e.preventDefault();
       const record={organization_id:orgId,product_id:pfv.product_id.value,price_label:pfv.price_label.value.trim(),unit:pfv.unit.value,currency:pfv.currency.value,price:Number(pfv.price.value),effective_from:parseJalaliDateInput(pfv.effective_from,"date"),is_current:true,notes:pfv.notes.value.trim()||null};
-      if(!record.product_id||!record.price_label||!record.unit||!record.currency||!pfv.price.value||!record.effective_from||!Number.isFinite(record.price)||record.price<0){pm.textContent="همه فیلدهای الزامی را با مقدار معتبر تکمیل کن.";return;}
-      const duplicate=priceRows.some(x=>x.product_id===record.product_id&&x.price_label===record.price_label&&x.unit===record.unit&&(x.currency||"")===record.currency&&x.is_current);
-      if(duplicate){pm.textContent="برای این ترکیب محصول/عنوان/واحد/ارز قیمت جاری وجود دارد. تغییر قیمت جاری فعلاً برای حفظ تاریخچه غیرفعال است.";return;}
-      pricePending=record;pp.textContent=JSON.stringify({...record,effective_from:formatPersianDate(record.effective_from,false)},null,2);pp.classList.remove("hidden");pc.disabled=false;pm.textContent="پیش‌نمایش آماده است؛ هنوز ذخیره نشده است.";
+      if(!record.product_id||!record.price_label||!record.unit||!record.currency||!pfv.price.value||!record.effective_from||!Number.isFinite(record.price)||record.price<=0){pm.textContent="همه فیلدهای الزامی را با مقدار معتبر و قیمت مثبت تکمیل کن.";return;}
+      const previous=priceRows.filter(x=>x.product_id===record.product_id&&x.price_label===record.price_label&&x.unit===record.unit&&(x.currency||"")===record.currency&&x.is_current);
+      pricePending=record;
+      const previousText=previous.length?previous.map(x=>"نسخه جاری قبلی: "+x.price+" "+(x.currency||"")+" • شروع اعتبار "+formatPersianDate(x.effective_from,false)).join("\n"):"نسخه جاری قبلی برای این ترکیب پیدا نشد.";
+      pp.textContent=previousText+"\n\nنسخه جدید پیشنهادی:\n"+JSON.stringify({...record,effective_from:formatPersianDate(record.effective_from,false)},null,2)+"\n\nبا تأیید نهایی، نسخه قبلی بسته و نسخه جدید فعال می‌شود؛ هر دو در تاریخچه باقی می‌مانند.";
+      pp.classList.remove("hidden");pc.disabled=false;pm.textContent="پیش‌نمایش آماده است؛ هنوز هیچ نسخه‌ای ثبت یا بسته نشده است.";
     });
     pc.addEventListener("click",async()=>{
       if(!pricePending)return;pc.disabled=true;pr.disabled=true;pm.textContent="در حال ثبت و بازخوانی قیمت…";
       try{
-        const saved=await api({action:"write",module_key:module.module_key,table:"product_price_versions",operation:"insert",record:pricePending,confirm_final_write:true});
-        const id=saved.data?.id;if(!id)throw new Error("شناسه قیمت برنگشت.");
+        const {data:priceId,error:priceError}=await supabase.rpc("alfa_dragon_commit_product_price_version",{
+          p_organization_id:orgId,
+          p_product_id:pricePending.product_id,
+          p_price_label:pricePending.price_label,
+          p_unit:pricePending.unit,
+          p_currency:pricePending.currency,
+          p_price:pricePending.price,
+          p_effective_from:pricePending.effective_from,
+          p_notes:pricePending.notes,
+          p_confirm_final_write:true
+        });
+        if(priceError)throw priceError;
+        const id=typeof priceId==="string"?priceId:priceId?.id;
+        if(!id)throw new Error("شناسه نسخه قیمت از عملیات اتمیک برنگشت.");
         const check=await api({action:"read",module_key:module.module_key,table:"product_price_versions",filters:{id},limit:1});
-        if(!check.rows?.length)throw new Error("بازخوانی قیمت تأیید نشد.");
-        pm.textContent="قیمت ثبت و بازخوانی شد.";await openModule(module);
+        if(!check.rows?.length||check.rows[0].is_current!==true)throw new Error("بازخوانی نسخه قیمت جاری تأیید نشد.");
+        pm.textContent="نسخه جدید ثبت شد، نسخه قبلی بسته شد و رکورد جدید با همان شناسه بازخوانی شد.";await openModule(module);
       }catch(err){pm.textContent="ثبت قیمت ناموفق بود: "+err.message;pc.disabled=false;pr.disabled=false;}
     });
     priceSection.append(pf);
@@ -2829,8 +2851,10 @@ function renderSpecializedFlow(content, module, workflow) {
     : "سیاست ثبت تأییدمحور است؛ هر تغییر ابتدا پیش‌نمایش می‌شود و بدون تأیید نهایی ذخیره نخواهد شد.";
   section.append(make("p", "specialized-flow-policy", policyText));
 
-  const stageDefinitions = workflowStages.length ? workflowStages :
-    (Array.isArray(flow.execution_sequence) ? flow.execution_sequence.map((label,index)=>({id:"step_"+(index+1),label,interaction:"in_place"})) : []);
+  const sequence = Array.isArray(flow.execution_sequence) ? flow.execution_sequence : [];
+  const stageDefinitions = workflowStages.length > 1 ? workflowStages :
+    (sequence.length ? sequence.map((label,index)=>({id:"sequence_"+(index+1),label,interaction:"in_place"})) : workflowStages);
+  const usesSequenceAsStages = workflowStages.length <= 1 && sequence.length > 1;
   if (stageDefinitions.length) {
     const navigator = make("section","workflow-stage-navigator");
     navigator.append(make("h4","","مسیر عملیاتی این زیرماژول"));
@@ -2847,7 +2871,6 @@ function renderSpecializedFlow(content, module, workflow) {
     controls.append(jump,next);
     detail.append(detailTitle,detailText,detailMeta,controls);
     let activeStage = 0;
-    const sequence = Array.isArray(flow.execution_sequence) ? flow.execution_sequence : [];
     const stageButtons = stageDefinitions.map((stage,index)=>{
       const button=make("button","workflow-stage-chip");
       button.type="button";
@@ -2899,7 +2922,7 @@ function renderSpecializedFlow(content, module, workflow) {
     selectStage(0);
   }
 
-  const stages = Array.isArray(flow.execution_sequence) ? flow.execution_sequence : [];
+  const stages = usesSequenceAsStages ? [] : sequence;
   if (stages.length) {
     const block = make("div", "specialized-flow-block");
     block.append(make("h4", "", "مراحل اجرا"));
