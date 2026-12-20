@@ -2250,7 +2250,7 @@ function renderOperationalCockpit(content,module,workflow,results){
   });
   actions.append(source);
   const related=Array.isArray(workflow.workflow?.specialized_flow?.related_modules)?workflow.workflow.specialized_flow.related_modules:[];
-  related.slice(0,4).forEach(key=>{
+  [...new Set(related)].slice(0,4).forEach(key=>{
     const target=state.modules.find(x=>x.module_key===key&&x.is_enabled);
     if(!target||target.module_key===module.module_key)return;
     const b=make("button","domain-cockpit-link","ارتباط: "+(target.title||key));
