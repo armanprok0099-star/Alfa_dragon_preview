@@ -345,7 +345,7 @@ function makeModuleCircle(module, root=false) {
   img.onerror=()=>{img.onerror=null;img.classList.add("orbit-photo-fallback");img.src=img.dataset.fallback;};
   img.loading="lazy";
   img.decoding="async";
-  img.src=photo;
+  img.src=(photo.startsWith("./assets/")||photo.startsWith("/assets/"))?photo:img.dataset.fallback;
   const key=module.module_key.split(".").pop().toLowerCase();
   const markers={taj:"☕",alfa:"◇",growth:"✦",smart:"⌘",crm:"◎",products:"◈",sales:"↗",missions:"⌖",reports:"▤",accounts:"⌂",opportunities:"◇",requirements:"◌",evidence:"▧",suppliers:"⇄",quotes:"◈",proposals:"✧",followups:"↻",analytics:"⌁",health:"♡",fitness:"✚",routine:"◷",finance:"◉",learning:"⌑",habits:"✦",overview:"◉",cross_analysis:"⟷",risks:"△",priorities:"◎"};
   const marker=markers[key]||"✧";
@@ -354,649 +354,107 @@ function makeModuleCircle(module, root=false) {
   button.append(img,title,make("small","orbit-code",root ? module.module_key.toUpperCase() : "ورود با لمس"));
   return button;
 }
+function moduleDashboardCard(module, kind="child") {
+  const card=makeModuleCircle(module,kind==="root");
+  card.classList.add("dashboard-module-card",kind==="root"?"dashboard-root-card":"dashboard-child-card");
+  card.dataset.moduleKey=module.module_key;
+  card.setAttribute("aria-label",(module.title||module.module_key)+" را باز کن");
+  return card;
+}
 function renderRoots() {
-  const grid = $("root-grid");
-  grid.replaceChildren();
-  grid.className = "root-grid orbit-root-grid orbit-home";
-  $("app-view").classList.add("dashboard-root-view");
-  $("module-panel").removeAttribute("data-module-key");
-  $("module-panel").classList.remove("has-module-backdrop");
-  $("module-panel").style.removeProperty("--module-backdrop-image");
-  $("module-panel").style.removeProperty("--module-accent");
-  grid.classList.remove("hidden","root-focused");
-  $("module-panel").classList.add("hidden");
-  $("app-view").classList.add("orbit-app");
-  const center = make("button","orbit-center orbit-home-center","ALFA DRAGON");
-  center.type = "button";
-  center.setAttribute("aria-label","نمایش چهار ماژول اصلی");
-  center.addEventListener("click", showRootChoices);
-  grid.append(center);
-  document.querySelector(".command-dock")?.classList.add("hidden");
+  showRootChoices();
 }
-
-function orbitCoordinates(count) {
-  if (!count) return [];
-  const radius = count <= 4 ? 35 : count <= 6 ? 36 : 39;
-  return Array.from({length:count},(_,i)=>{
-    const angle = -Math.PI/2 + (Math.PI*2*i/count);
-    return {x:50+radius*Math.cos(angle),y:50+radius*Math.sin(angle)};
-  });
-}
-function animateOrbitIn(button,x,y,delay=0) {
-  button.style.setProperty("--orbit-x",x+"%");
-  button.style.setProperty("--orbit-y",y+"%");
-  button.style.left=x+"%";
-  button.style.top=y+"%";
-  if(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-    button.style.opacity="1";
-    button.style.transform="translate(-50%,-50%)";
-    return;
-  }
-  const rect=button.getBoundingClientRect();
-  const gridRect=$("root-grid").getBoundingClientRect();
-  const dx=gridRect.left+gridRect.width/2-(rect.left+rect.width/2);
-  const dy=gridRect.top+gridRect.height/2-(rect.top+rect.height/2);
-  button.animate([
-    {opacity:0,transform:`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(.2)`},
-    {opacity:1,transform:"translate(-50%,-50%) scale(1.045)",offset:.82},
-    {opacity:1,transform:"translate(-50%,-50%) scale(1)"}
-  ],{duration:760,delay,easing:"cubic-bezier(.16,1,.3,1)",fill:"forwards"});
-}
-function moveSelectedToCenter(source,render) {
-  if(!source){render();return;}
-  const from=source.getBoundingClientRect();
-  const clone=source.cloneNode(true);
-  clone.removeAttribute("id");
-  Object.assign(clone.style,{
-    position:"fixed",left:from.left+"px",top:from.top+"px",
-    width:from.width+"px",height:from.height+"px",margin:"0",
-    zIndex:"1000",pointerEvents:"none",transform:"none"
-  });
-  document.body.append(clone);
-  render();
-  requestAnimationFrame(()=>{
-    const target=document.querySelector("#root-grid .orbit-center-node");
-    if(!target){clone.remove();return;}
-    const to=target.getBoundingClientRect();
-    clone.animate([
-      {left:from.left+"px",top:from.top+"px",width:from.width+"px",height:from.height+"px",opacity:1},
-      {left:to.left+"px",top:to.top+"px",width:to.width+"px",height:to.height+"px",opacity:.18}
-    ],{duration:620,easing:"cubic-bezier(.2,.8,.2,1)"}).onfinish=()=>clone.remove();
-  });
-}
-
-
-function openMissionCompletion(missionId,title) {
-  const overlay=make("div","mission-hub-overlay");
-  const dialog=make("section","mission-hub-dialog mission-completion-dialog");
-  dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");
-  const head=make("div","mission-hub-head");
-  head.append(make("h2","","ثبت نتیجه مأموریت"),make("button","ghost","بستن"));
-  head.lastChild.type="button";head.lastChild.addEventListener("click",()=>overlay.remove());
-  dialog.append(head,make("p","mission-hub-muted",title||"مأموریت انتخاب‌شده"));
-  const outcomeWrap=make("label","mission-completion-field");outcomeWrap.append(make("span","","نتیجه نهایی"));
-  const outcome=make("select","");outcome.append(new Option("انتخاب نتیجه…",""),new Option("موفق","success"),new Option("ناموفق / نیازمند پیگیری","failure"));outcome.required=true;outcomeWrap.append(outcome);
-  const notesWrap=make("label","mission-completion-field");notesWrap.append(make("span","","توضیح نتیجه و اقدام بعدی"));
-  const notes=make("textarea","");notes.rows=5;notes.placeholder="شرح نتیجه، دستاورد، مانع یا اقدام بعدی را ثبت کن…";notesWrap.append(notes);
-  const preview=make("pre","operational-preview hidden","");
-  const message=make("p","message","");
-  const review=make("button","ghost","پیش‌نمایش نتیجه");review.type="button";
-  const confirm=make("button","primary","تأیید نهایی و ثبت نتیجه");confirm.type="button";confirm.disabled=true;
-  review.addEventListener("click",()=>{
-    if(!outcome.value||notes.value.trim().length<3){message.textContent="نتیجه را انتخاب و توضیح کافی وارد کن.";return;}
-    preview.textContent="مأموریت: "+(title||missionId)+"\nنتیجه: "+(outcome.value==="success"?"موفق":"ناموفق / نیازمند پیگیری")+"\nتوضیح: "+notes.value.trim()+"\n\nپس از تأیید، وضعیت و سابقه ثبت می‌شود.";
-    preview.classList.remove("hidden");confirm.disabled=false;message.textContent="پیش‌نمایش آماده است؛ هنوز تغییری ثبت نشده.";
-  });
-  confirm.addEventListener("click",async()=>{
-    if(confirm.disabled)return;
-    confirm.disabled=true;review.disabled=true;message.textContent="در حال ثبت و بازخوانی نتیجه…";
-    try{
-      const {data,error}=await supabase.rpc("mission_hub_confirm_completion",{p_mission_id:missionId,p_outcome:outcome.value,p_explanation:notes.value.trim(),p_confirm:true});
-      if(error)throw error;
-      if(!data?.id)throw new Error("شناسه نتیجه از پایگاه داده برنگشت.");
-      const verify=await api({action:"read",module_key:state.accessProfile==="taj_operator"?"taj.missions":"smart",table:"operational_missions",filters:{id:missionId},limit:1});
-      if(!verify.rows?.length||verify.rows[0].completion_outcome!==outcome.value)throw new Error("بازخوانی نتیجه ثبت‌شده تأیید نشد.");
-      message.textContent="نتیجه با موفقیت ثبت و بازخوانی شد.";
-      overlay.remove();await openMissionHub("missions");
-    }catch(error){message.textContent="ثبت نتیجه ناموفق بود: "+(error.message||"خطای نامشخص");confirm.disabled=false;review.disabled=false;}
-  });
-  dialog.append(outcomeWrap,notesWrap,review,preview,message,confirm);overlay.append(dialog);document.body.append(overlay);
-}
-
-const VAPID_PUBLIC_KEY="BBIQzSUjw9wNaAXWcCCKkh41koVmmbNKd7OOqVUDYOa8yt-et9dWRAPW4sCMCSgit0s9LtQjXps97D6E7zKh8D4";
-function getLocalDeviceIdentity(){
-  const key="alfaDragonDeviceIdentity";
-  try{
-    let id=localStorage.getItem(key);
-    if(!id){id=crypto.randomUUID();localStorage.setItem(key,id);}
-    return id;
-  }catch(_){return crypto.randomUUID();}
-}
-function detectDeviceProfile(){
-  const ua=navigator.userAgent||"";
-  const android=/Android/i.test(ua);
-  const standalone=!!(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;
-  const deviceType=android?(standalone?"android_pwa":"android_browser"):(standalone?"desktop_pwa":"desktop_web");
-  const browserName=/Edg\//.test(ua)?"Edge":/Firefox\//.test(ua)?"Firefox":/Chrome\//.test(ua)?"Chrome":/Safari\//.test(ua)?"Safari":"مرورگر دیگر";
-  const deviceModel=navigator.userAgentData?.model||"نامشخص";
-  return {deviceType,browserName,deviceModel,deviceLabel:(android?"Android": "Desktop")+(standalone?" PWA":" Web")+" · "+browserName};
-}
-async function registerCurrentDeviceRecord(orgId,permissionOverride=null,pushEnabled=null){
-  if(!orgId)return null;
-  const {data,error:authError}=await supabase.auth.getUser();
-  if(authError||!data?.user)return null;
-  const identity=getLocalDeviceIdentity(),profile=detectDeviceProfile();
-  const permission=permissionOverride||(typeof Notification!=="undefined"?Notification.permission:"unsupported");
-  let existingPush=false;
-  if(pushEnabled===null&&"serviceWorker" in navigator){
-    try{const registration=await navigator.serviceWorker.ready;existingPush=!!(await registration.pushManager.getSubscription());}catch(_){}
-  }
-  const record={
-    organization_id:orgId,user_id:data.user.id,identity,
-    device_type:profile.deviceType,device_label:profile.deviceLabel,browser_name:profile.browserName,device_model:profile.deviceModel,
-    notification_permission:permission,
-    push_enabled:pushEnabled===null?existingPush:!!pushEnabled,
-    file_picker_supported:typeof window.showOpenFilePicker==="function"||typeof document.createElement("input").files!=="undefined",
-    directory_picker_supported:typeof window.showDirectoryPicker==="function",
-    last_seen_at:new Date().toISOString(),updated_at:new Date().toISOString()
-  };
-  const {error}=await supabase.from("user_devices").upsert(record,{onConflict:"organization_id,user_id,identity"});
-  if(error)throw error;
-  return record;
-}
-function urlBase64ToUint8Array(base64String){
-  const padding="=".repeat((4-base64String.length%4)%4);
-  const base64=(base64String+padding).replace(/-/g,"+").replace(/_/g,"/");
-  const raw=atob(base64);
-  const output=new Uint8Array(raw.length);
-  for(let i=0;i<raw.length;i++)output[i]=raw.charCodeAt(i);
-  return output;
-}
-async function enablePushForCurrentDevice(orgId,button,message){
-  if(!orgId){message.textContent="سازمان فعال از نشست پیدا نشد؛ فعال‌سازی اعلان متوقف شد.";return;}
-  if(typeof Notification==="undefined"||!("serviceWorker" in navigator)||!("PushManager" in window)){
-    await registerCurrentDeviceRecord(orgId,"unsupported",false).catch(()=>{});
-    message.textContent="این مرورگر اعلان Push را پشتیبانی نمی‌کند؛ اعلان داخل سامانه همچنان فعال است.";return;
-  }
-  button.disabled=true;message.textContent="در انتظار اجازه اعلان سیستم‌عامل…";
-  try{
-    const permission=await Notification.requestPermission();
-    await registerCurrentDeviceRecord(orgId,permission,false);
-    if(permission!=="granted"){
-      message.textContent=permission==="denied"?"اجازه اعلان رد شده است؛ آن را از تنظیمات سایت در مرورگر فعال کن.":"اجازه اعلان هنوز صادر نشده است.";
-      return;
-    }
-    const registration=await navigator.serviceWorker.register("./sw.js");
-    await navigator.serviceWorker.ready;
-    let subscription=await registration.pushManager.getSubscription();
-    if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(VAPID_PUBLIC_KEY)});
-    const profile=detectDeviceProfile();
-    const payload={...subscription.toJSON(),platform:profile.deviceType,device_type:profile.deviceType};
-    const result=await api({action:"push_register",module_key:"taj.crm",organization_id:orgId,identity:getLocalDeviceIdentity(),subscription:payload});
-    if(!result?.saved)throw new Error(result?.error||"ثبت اشتراک اعلان ناموفق بود.");
-    await registerCurrentDeviceRecord(orgId,"granted",true);
-    message.textContent="اعلان این دستگاه فعال و اشتراک Push در حساب ثبت شد.";
-  }catch(error){message.textContent="فعال‌سازی اعلان انجام نشد: "+(error.message||"خطای نامشخص");}
-  finally{button.disabled=false;}
-}
-async function uploadDeviceFiles(orgId,files,message){
-  const {data,error:authError}=await supabase.auth.getUser();
-  if(authError||!data?.user)throw new Error("نشست کاربر معتبر نیست.");
-  const identity=getLocalDeviceIdentity(),uploaded=[];
-  for(const file of files){
-    if(file.size>52428800)throw new Error("حجم فایل "+file.name+" از سقف ۵۰ مگابایت بیشتر است.");
-    const safeName=file.name.replace(/[\\/\\\\?%*:|\"<>]/g,"_").slice(0,160);
-    const path=orgId+"/"+data.user.id+"/"+identity+"/"+Date.now()+"-"+safeName;
-    const {data:stored,error}=await supabase.storage.from("alfa-dragon-user-files").upload(path,file,{upsert:false,contentType:file.type||"application/octet-stream"});
-    if(error)throw error;
-    const {error:metaError}=await supabase.from("user_files").insert({
-      organization_id:orgId,user_id:data.user.id,device_identity:identity,file_name:file.name,
-      object_path:stored.path,mime_type:file.type||null,size_bytes:file.size
-    });
-    if(metaError)throw metaError;
-    uploaded.push(file.name);
-  }
-  await registerCurrentDeviceRecord(orgId).catch(()=>{});
-  message.textContent="فایل‌های انتخاب‌شده به فضای خصوصی حساب منتقل شدند: "+uploaded.length+" مورد.";
-}
-async function chooseAndUploadDeviceFiles(orgId,button,message){
-  if(!orgId){message.textContent="سازمان فعال پیدا نشد؛ بارگذاری متوقف شد.";return;}
-  button.disabled=true;
-  const finish=()=>{button.disabled=false;};
-  const upload=async files=>{
-    if(!files?.length){message.textContent="فایلی انتخاب نشد.";return;}
-    message.textContent="در حال بارگذاری فایل‌های انتخاب‌شده…";
-    await uploadDeviceFiles(orgId,files,message);
-  };
-  try{
-    if(typeof window.showOpenFilePicker==="function"){
-      const handles=await window.showOpenFilePicker({multiple:true});
-      const files=await Promise.all(handles.map(handle=>handle.getFile()));
-      await upload(files);
-    }else{
-      const input=document.createElement("input");input.type="file";input.multiple=true;
-      input.addEventListener("change",async()=>{try{await upload(Array.from(input.files||[]));}catch(error){message.textContent="بارگذاری فایل ناموفق بود: "+(error.message||"خطا");}finally{finish();}},{once:true});
-      input.click();return;
-    }
-  }catch(error){
-    if(error.name==="AbortError")message.textContent="انتخاب فایل لغو شد.";
-    else message.textContent="دسترسی یا بارگذاری فایل ناموفق بود: "+(error.message||"خطا");
-  }finally{finish();}
-}
-async function renderDeviceManagementPanel(list,orgId){
-  const panel=make("section","mission-hub-devices");
-  panel.append(make("h3","","دستگاه‌ها و فایل‌های حساب"));
-  panel.append(make("p","mission-hub-muted","دسترسی‌ها برای هر مرورگر و دستگاه جدا ثبت می‌شوند؛ مرورگر فقط فایل‌هایی را می‌بیند که خودت انتخاب می‌کنی."));
-  if(!orgId){panel.append(make("p","mission-hub-warning","سازمان فعال یکتا پیدا نشد؛ فهرست دستگاه‌ها بارگذاری نشد."));list.append(panel);return;}
-  try{
-    const [{data:devices,error:deviceError},{data:files,error:fileError},{data:documents,error:documentError}]=await Promise.all([
-      supabase.from("user_devices").select("identity,device_type,device_label,device_model,browser_name,notification_permission,push_enabled,last_seen_at").eq("organization_id",orgId).order("last_seen_at",{ascending:false}).limit(20),
-      supabase.from("user_files").select("id,file_name,object_path,mime_type,size_bytes,uploaded_at").eq("organization_id",orgId).order("uploaded_at",{ascending:false}).limit(10),
-      supabase.from("generated_documents").select("id,file_name,status,created_at,record_type").eq("organization_id",orgId).order("created_at",{ascending:false}).limit(15)
-    ]);
-    if(deviceError)throw deviceError;
-    const deviceList=make("div","mission-hub-device-list");
-    (devices||[]).forEach(device=>{
-      const row=make("div","mission-hub-device-row");
-      row.append(make("strong","",device.device_label||device.device_type),make("span","",device.device_model||device.browser_name||"مدل نامشخص"));
-      row.append(make("small","", "اعلان: "+device.notification_permission+" • Push: "+(device.push_enabled?"فعال":"غیرفعال")+" • انتخاب فایل: "+(device.file_picker_supported?"پشتیبانی می‌شود":"محدود")+" • انتخاب پوشه: "+(device.directory_picker_supported?"پشتیبانی می‌شود":"ندارد")+" • "+formatPersianDate(device.last_seen_at,true)));
-      deviceList.append(row);
-    });
-    if(!(devices||[]).length)deviceList.append(make("p","mission-hub-muted","هنوز دستگاهی در این حساب ثبت نشده است."));
-    panel.append(deviceList);
-    const fileHead=make("h4","","فایل‌های بارگذاری‌شده");
-    panel.append(fileHead);
-    if(fileError)throw fileError;
-    (files||[]).forEach(file=>{
-      const row=make("div","mission-hub-file-row");
-      row.append(make("span","",file.file_name+" · "+new Intl.NumberFormat("fa-IR").format(Math.round(file.size_bytes/1024))+" KB"));
-      const download=make("button","ghost","دانلود");download.type="button";
-      download.addEventListener("click",async()=>{
-        download.disabled=true;
-        try{
-          const {data,error}=await supabase.storage.from("alfa-dragon-user-files").createSignedUrl(file.object_path,900);
-          if(error)throw error;
-          const link=document.createElement("a");link.href=data.signedUrl;link.target="_blank";link.rel="noopener";link.download=file.file_name;document.body.append(link);link.click();link.remove();
-        }catch(error){showMessage("دانلود فایل ناموفق بود: "+error.message);}
-        finally{download.disabled=false;}
-      });
-      row.append(download);panel.append(row);
-    });
-    if(!(files||[]).length)panel.append(make("p","mission-hub-muted","هنوز فایلی بارگذاری نشده است."));
-    panel.append(make("h4","","PDF های ذخیره‌شده در حساب"));
-    if(documentError)throw documentError;
-    (documents||[]).forEach(doc=>{
-      const row=make("div","mission-hub-file-row");
-      row.append(make("span","",doc.file_name+" • "+(doc.status==="ready"?"آماده دانلود":doc.status==="pending"?"در صف تولید":"ناموفق")+" • "+formatPersianDate(doc.created_at,true)));
-      const download=make("button","ghost",doc.status==="ready"?"دانلود":"در انتظار");download.type="button";download.disabled=doc.status!=="ready";
-      download.addEventListener("click",async()=>{
-        download.disabled=true;
-        try{
-          const {data,error}=await supabase.functions.invoke("taj-pdf-worker",{body:{action:"signed_url",document_id:doc.id}});
-          if(error)throw error;
-          if(!data?.signed_url)throw new Error(data?.error||"لینک امن دریافت نشد.");
-          const link=document.createElement("a");link.href=data.signed_url;link.target="_blank";link.rel="noopener";link.download=doc.file_name;document.body.append(link);link.click();link.remove();
-        }catch(error){showMessage("دانلود PDF ناموفق بود: "+(error.message||"خطا"));}
-        finally{download.disabled=false;}
-      });
-      row.append(download);panel.append(row);
-    });
-    if(!(documents||[]).length)panel.append(make("p","mission-hub-muted","هنوز گزارش PDF ذخیره‌شده‌ای وجود ندارد."));
-  }catch(error){panel.append(make("p","mission-hub-warning","خواندن دستگاه‌ها، فایل‌ها یا گزارش‌ها ناموفق بود: "+(error.message||"خطا")));}
-  list.append(panel);
-}
-async function registerCurrentDeviceForActiveOrganizations(){
-  try{
-    const {data,error}=await supabase.auth.getUser();
-    if(error||!data?.user)return;
-    const {data:members}=await supabase.from("organization_members").select("organization_id").eq("user_id",data.user.id).eq("status","active");
-    for(const member of members||[])await registerCurrentDeviceRecord(member.organization_id).catch(()=>{});
-  }catch(_){}
-}
-function missionHubDateEnd(value) {
-  if(!value) return null;
-  const raw=String(value);
-  const dateOnly=/^\d{4}-\d{2}-\d{2}$/.test(raw);
-  const d=new Date(dateOnly ? raw+"T23:59:59+03:30" : raw);
-  return Number.isNaN(d.getTime()) ? null : d;
-}
-function missionHubStatus(row,kind,deadline) {
-  if((kind==="daily_tasks" || kind==="growth_actions") && row.is_completed) return "completed";
-  if(kind==="daily_missions" && ["completed","cancelled"].includes(row.status)) return row.status;
-  if(kind==="customer_followups" && row.status==="completed") return "completed";
-  if(kind==="alfa_followups" && row.outcome) return "completed";
-  if(row.status==="completed" || row.status==="accepted") return "completed";
-  if(row.status==="cancelled") return "cancelled";
-  if(deadline && deadline.getTime()<Date.now()) return Date.now()-deadline.getTime()>=21600000 ? "escalated" : "overdue";
-  if(row.status==="needs_followup") return "needs_followup";
-  if(row.status==="awaiting_review") return "awaiting_review";
-  const plannedStart=row.planned_start_at?new Date(row.planned_start_at):null;
-  if(plannedStart&&!Number.isNaN(plannedStart.getTime())&&plannedStart.getTime()>Date.now())
-    return plannedStart.getTime()-Date.now()<=1800000 ? "due_soon" : "upcoming";
-  return row.status==="in_progress" ? "in_progress" : "planned";
-}
-function missionHubRemaining(end) {
-  const ms=end.getTime()-Date.now();
-  const abs=Math.abs(ms);
-  const days=Math.floor(abs/86400000), hours=Math.floor(abs%86400000/3600000);
-  const minutes=Math.floor(abs%3600000/60000), seconds=Math.floor(abs%60000/1000);
-  const f=n=>new Intl.NumberFormat("fa-IR").format(n);
-  const clock=f(hours)+":"+f(String(minutes).padStart(2,"0"))+":"+f(String(seconds).padStart(2,"0"));
-  return ms>=0 ? f(days)+" روز "+clock+" مانده" : f(days)+" روز "+clock+" از موعد گذشته";
-}
-function closeMissionHub() {
-  const overlay=document.querySelector(".mission-hub-overlay");
-  if(overlay?._ticker) clearInterval(overlay._ticker);
-  if(overlay?._channel) supabase.removeChannel(overlay._channel).catch(()=>{});
-  overlay?.remove();
-  document.body.classList.remove("alfa-modal-open");
-}
-async function openMissionHub(kind="missions") {
-  closeMissionHub();
-  const overlay=make("div","mission-hub-overlay");
-  const dialog=make("section","mission-hub-dialog");
-  dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");
-  const head=make("div","mission-hub-head");
-  const heading=make("div","");
-  heading.append(make("div","eyebrow",kind==="alerts"?"ALERT CENTER":"MISSION COMMAND"),make("h2","",kind==="alerts"?"مرکز اعلان‌ها":"مرکز مأموریت‌ها"),make("p","mission-hub-muted",kind==="alerts"?"یادآورها و موعدهای نزدیک یا گذشته":"نمای یکپارچهٔ مأموریت‌ها و پیگیری‌های زمان‌دار ماژول‌ها"));
-  const close=make("button","ghost mission-hub-close","بستن");close.type="button";close.addEventListener("click",closeMissionHub);
-  head.append(heading,close);dialog.append(head);
-  const toolbar=make("div","mission-hub-toolbar");
-  const refresh=make("button","ghost","تازه‌سازی");refresh.type="button";
-  const statusLine=make("p","mission-hub-muted","در حال دریافت داده‌های مجاز با نشست کاربر…");
-  toolbar.append(refresh);
-  let pushButton=null,fileButton=null;
-  if(kind==="alerts"){
-    pushButton=make("button","ghost","فعال‌سازی اعلان این دستگاه");pushButton.type="button";
-    fileButton=make("button","ghost","انتخاب فایل از گوشی / دستگاه");fileButton.type="button";
-    toolbar.append(pushButton,fileButton);
-    pushButton.addEventListener("click",()=>enablePushForCurrentDevice(overlay.dataset.organizationId,pushButton,statusLine));
-    fileButton.addEventListener("click",()=>chooseAndUploadDeviceFiles(overlay.dataset.organizationId,fileButton,statusLine));
-  }
-  dialog.append(toolbar,statusLine);
-  const list=make("div","mission-hub-list");dialog.append(list);
-  overlay.append(dialog);document.body.append(overlay);document.body.classList.add("alfa-modal-open");
-  const render=async()=>{
-    refresh.disabled=true;statusLine.textContent="در حال خواندن سوابق زنده…";list.replaceChildren();
-    const isTaj=state.accessProfile==="taj_operator";
-    const moduleKey=isTaj?"taj.missions":"smart";
-    const tables=isTaj
-      ? ["organizations","operational_missions","daily_missions","customer_followups","mission_stops","followup_notifications","notifications","invoices","product_price_versions"]
-      : ["organizations","operational_missions","daily_missions","customer_followups","growth_learning_missions","growth_learning_mission_progress","growth_actions","daily_tasks","growth_days","growth_goals","growth_habits","growth_learning_sessions","growth_workouts","alfa_followups","alfa_accounts","alfa_opportunities","alfa_proposals","alfa_supplier_quotes","alfa_contracts","invoices","product_price_versions","notifications"];
-    const results=await Promise.all(tables.map(async table=>{
-      try{return {table,result:await api({action:"read",module_key:moduleKey,table,limit:100,offset:0})};}
-      catch(error){return {table,error:error.message||"خطای خواندن"};}
-    }));
-    if(!document.body.contains(overlay)) return;
-    const errors=results.filter(x=>x.error);
-    const getRows=table=>results.find(x=>x.table===table)?.result?.rows||[];
-    const orgRows=getRows("organizations");
-    const orgId=orgRows.length===1?orgRows[0].id:"";
-    overlay.dataset.organizationId=orgId;
-    if(orgId)await registerCurrentDeviceRecord(orgId).catch(()=>{});
-    const missions=[];
-    const push=(table,module,title,description,when,row)=>{
-      const end=missionHubDateEnd(when);if(!end)return;
-      const status=missionHubStatus(row,table,end);
-      missions.push({table,module,title:title||"بدون عنوان",description:description||"",end,status,row});
-    };
-    const linkedSources=new Set(getRows("operational_missions").filter(r=>r.source_record_type&&r.source_record_id).map(r=>r.source_record_type+":"+r.source_record_id));
-    const isLinked=(type,row)=>linkedSources.has(type+":"+row.id);
-    getRows("operational_missions").forEach(r=>{
-      const moduleLabel=({taj:"TAJ",alfa:"ALFA",growth:"GROWTH"})[r.source_module]||"نامشخص";
-      push("operational_missions",moduleLabel,r.title,r.description,r.deadline_at,r);
-    });
-    getRows("daily_missions").forEach(r=>{if(!isLinked("daily_missions",r))push("daily_missions","TAJ","مأموریت ویزیت روزانه"+(r.territory_name_snapshot?" — "+r.territory_name_snapshot:""),r.route_notes,r.mission_date,r);});
-    getRows("customer_followups").forEach(r=>{if(!isLinked("customer_followups",r))push("customer_followups","TAJ",r.title,r.details,r.due_at,r);});
-    getRows("growth_learning_mission_progress").forEach(r=>{if(!isLinked("growth_learning_missions",r))push("growth_learning_mission_progress","GROWTH",r.title,r.expected_result,r.deadline_on,r);});
-    getRows("growth_actions").forEach(r=>{if(!isLinked("growth_actions",r))push("growth_actions","GROWTH",r.title,r.details,r.scheduled_at,r);});
-    getRows("daily_tasks").forEach(r=>{if(!isLinked("daily_tasks",r))push("daily_tasks","GROWTH",r.title,r.description,r.task_date,r);});
-    getRows("alfa_followups").forEach(r=>{if(!isLinked("alfa_followups",r))push("alfa_followups","ALFA",r.next_action||"پیگیری حساب",r.commitment||r.outcome,r.next_action_at,r);});
-    getRows("alfa_accounts").forEach(r=>{if(!isLinked("alfa_accounts",r))push("alfa_accounts","ALFA","اقدام بعدی حساب: "+(r.account_name||"حساب"),r.notes,r.next_action_at,r);});
-    getRows("alfa_opportunities").forEach(r=>{if(!isLinked("alfa_opportunities",r))push("alfa_opportunities","ALFA",r.title,r.next_step,r.next_action_at||r.expected_decision_date,r);});
-    getRows("alfa_proposals").forEach(r=>{if(!isLinked("alfa_proposals",r))push("alfa_proposals","ALFA","پایان اعتبار پیشنهاد: "+(r.proposal_code||r.title||"پیشنهاد"),r.notes,r.validity_until,r);});
-    getRows("alfa_supplier_quotes").forEach(r=>{if(!isLinked("alfa_supplier_quotes",r))push("alfa_supplier_quotes","ALFA","پایان اعتبار استعلام: "+(r.product_or_service||"استعلام"),r.notes,r.quote_valid_until,r);});
-    getRows("alfa_contracts").forEach(r=>{if(!isLinked("alfa_contracts",r))push("alfa_contracts","ALFA","پایان قرارداد: "+(r.contract_title||r.contract_code||"قرارداد"),r.owner_notes,r.ends_at,r);});
-    getRows("invoices").forEach(r=>{if(!isLinked("invoices",r))push("invoices","TAJ","تحویل فاکتور شماره "+(r.invoice_number||""),r.notes,r.delivery_date,r);});
-    getRows("product_price_versions").forEach(r=>{if(!isLinked("product_price_versions",r))push("product_price_versions","TAJ","پایان اعتبار قیمت محصول",r.price_label,r.effective_to,r);});
-    getRows("growth_days").forEach(r=>{if(!isLinked("growth_days",r))push("growth_days","GROWTH",r.title||"روز برنامه رشد",r.reflection,r.growth_date,r);});
-    getRows("growth_goals").forEach(r=>{if(!isLinked("growth_goals",r))push("growth_goals","GROWTH",r.title||"هدف رشد",r.description,r.target_date,r);});
-    getRows("growth_habits").forEach(r=>{if(!isLinked("growth_habits",r))push("growth_habits","GROWTH",r.name||r.title||"عادت",r.description,r.ends_on,r);});
-    getRows("growth_learning_sessions").forEach(r=>{if(!isLinked("growth_learning_sessions",r))push("growth_learning_sessions","GROWTH","جلسه یادگیری: "+(r.skill||r.topic||""),r.outcome,r.session_date,r);});
-    getRows("growth_workouts").forEach(r=>{if(!isLinked("growth_workouts",r))push("growth_workouts","GROWTH","جلسه تمرین: "+(r.workout_type||""),r.result_text,r.workout_date,r);});
-    missions.sort((a,b)=>a.end-b.end);
-    if(kind==="alerts"){
-      const notices=getRows("notifications");
-      const followupNotices=getRows("followup_notifications");
-      const alertItems=notices.filter(n=>!n.is_dismissed).map(n=>({title:n.title,body:n.body,when:n.scheduled_at||n.created_at,read:n.is_read,type:n.notification_type}));
-      followupNotices.filter(n=>n.status!=="delivered"&&n.status!=="dismissed").forEach(n=>alertItems.push({title:"یادآور پیگیری تاج",body:n.payload?.title||n.payload?.body||"پیگیری زمان‌بندی‌شده",when:n.scheduled_for,read:false,type:n.status}));
-      missions.forEach(m=>{
-        if(["overdue","escalated","planned"].includes(m.status))alertItems.push({title:m.title,body:m.module+" • "+(m.status==="escalated"?"بیش از ۶ ساعت معوق":m.status==="overdue"?"موعد گذشته":"موعد پایان پیش‌رو"),when:m.end.toISOString(),read:false,type:m.status});
-        const start=m.row.planned_start_at?new Date(m.row.planned_start_at):null;
-        if(start&&!Number.isNaN(start.getTime())&&start.getTime()>Date.now()&&start.getTime()-Date.now()<=86400000)
-          alertItems.push({title:"شروع نزدیک مأموریت: "+m.title,body:m.module+" • زمان شروع برنامه‌ریزی‌شده",when:start.toISOString(),read:false,type:"upcoming_start"});
-      });
-      alertItems.sort((a,b)=>new Date(a.when||0)-new Date(b.when||0));
-      if(!alertItems.length) list.append(make("div","mission-hub-empty","در داده‌های قابل‌دسترسی اعلان فعالی وجود ندارد."));
-      alertItems.forEach(n=>{
-        const card=make("article","mission-hub-card");
-        card.append(make("div","mission-hub-card-head",n.title||"اعلان"),make("p","mission-hub-description",n.body||""));
-        card.append(make("small","mission-hub-muted",(n.read?"خوانده‌شده":"خوانده‌نشده")+" • "+(n.when?formatPersianDate(n.when,true):"زمان ثبت نشده")));
-        list.append(card);
-      });
-      statusLine.textContent="اعلان‌های ذخیره‌شده: "+new Intl.NumberFormat("fa-IR").format(notices.length)+" • موعدهای قابل‌تشخیص: "+new Intl.NumberFormat("fa-IR").format(missions.length);
-      await renderDeviceManagementPanel(list,orgId);
-    } else {
-      const counts={TAJ:0,ALFA:0,GROWTH:0,SMART:0};missions.forEach(m=>counts[m.module]=(counts[m.module]||0)+1);
-      const summary=make("div","mission-hub-summary");
-      Object.entries(counts).filter(([k,v])=>v>0).forEach(([k,v])=>summary.append(make("span","",k+" · "+new Intl.NumberFormat("fa-IR").format(v))));
-      list.append(summary);
-      if(!missions.length)list.append(make("div","mission-hub-empty","در جداول مجاز، مأموریت یا پیگیری زمان‌دار برای نمایش پیدا نشد."));
-      missions.forEach(m=>{
-        const card=make("article","mission-hub-card");
-        card.dataset.deadline=m.end.toISOString();
-        const cardHead=make("div","mission-hub-card-head");
-        cardHead.append(make("strong","",m.title),make("span","mission-hub-module",m.module));
-        card.append(cardHead);
-        if(m.table==="operational_missions"){
-          card.dataset.missionId=m.row.id;
-          if(m.row.completion_outcome)card.append(make("p","mission-hub-description", "نتیجه ثبت‌شده: "+(m.row.completion_outcome==="success"?"موفق":"ناموفق")+(m.row.result_text?" • "+m.row.result_text:"")));
-          if(!["completed","cancelled"].includes(m.row.status)){
-            const complete=make("button","ghost mission-hub-complete","ثبت نتیجه مأموریت");
-            complete.type="button";complete.addEventListener("click",()=>openMissionCompletion(m.row.id,m.title));
-            card.append(complete);
-          }
-        }
-        if(m.description)card.append(make("p","mission-hub-description",m.description));
-        const meta=make("div","mission-hub-meta");
-        meta.append(make("span","","موعد: "+formatPersianDate(m.end.toISOString(),true)));
-        const statusLabel=m.status==="completed"?"تکمیل‌شده":m.status==="cancelled"?"لغوشده":m.status==="escalated"?"معوق بیش از ۶ ساعت":m.status==="overdue"?"گذشته از موعد":m.status==="due_soon"?"شروع نزدیک است":m.status==="upcoming"?"شروع برنامه‌ریزی‌شده":m.status==="in_progress"?"در حال اجرا":m.status==="needs_followup"?"نیازمند پیگیری":m.status==="awaiting_review"?"منتظر تأیید نتیجه":"برنامه‌ریزی‌شده";
-        const statusIcon=m.status==="completed"?"✓":m.status==="escalated"?"⚠":m.status==="overdue"?"!":m.status==="due_soon"?"⏱":m.status==="upcoming"?"◷":"○";
-        meta.append(make("span","mission-hub-status "+(["overdue","escalated"].includes(m.status)?"is-overdue":m.status==="completed"?"is-complete":["due_soon","upcoming"].includes(m.status)?"is-due-soon":""),statusIcon+" "+statusLabel));
-        card.append(meta);
-        const timer=make("div","mission-hub-timer");timer.textContent=missionHubRemaining(m.end);
-        const bar=make("div","mission-hub-track");const fill=make("span","mission-hub-fill");
-        const plannedStart=m.row.planned_start_at?new Date(m.row.planned_start_at):null;
-        if(plannedStart&&!Number.isNaN(plannedStart.getTime())&&plannedStart.getTime()>Date.now())card.append(make("div","mission-hub-start-countdown","شروع: "+missionHubRemaining(plannedStart)));
-        const startRaw=m.row.planned_start_at||m.row.started_at||m.row.created_at||m.row.scheduled_at||m.row.interaction_at;
-        const start=startRaw?new Date(startRaw):null;
-        const total=start&&!Number.isNaN(start.getTime())?m.end.getTime()-start.getTime():0;
-        card.dataset.start=start&&!Number.isNaN(start.getTime())?start.toISOString():"";
-        card.dataset.total=String(total);
-        if(total>0){const pct=Math.max(0,Math.min(100,(m.end.getTime()-Date.now())/total*100));fill.style.width=pct+"%";}
-        else fill.style.width=m.status==="completed"?"100%":"0%";
-        bar.append(fill);card.append(timer,bar);list.append(card);
-      });
-      statusLine.textContent="موارد زمان‌دار قابل‌خواندن: "+new Intl.NumberFormat("fa-IR").format(missions.length)+(errors.length?" • خطای دسترسی/خواندن: "+errors.length:"");
-    }
-    if(errors.length){const warning=make("p","mission-hub-warning","برخی منابع به دلیل محدودیت دسترسی یا خطای خواندن نمایش داده نشدند: "+errors.map(x=>x.table).join("، "));list.append(warning);}
-    refresh.disabled=false;
-  };
-  refresh.addEventListener("click",render);
-  await render();
-  const liveOrgId=overlay.dataset.organizationId;
-  if(liveOrgId&&typeof supabase.channel==="function"){
-    overlay._channel=supabase.channel("mission-hub-live-"+liveOrgId)
-      .on("postgres_changes",{event:"*",schema:"public",table:"operational_missions",filter:"organization_id=eq."+liveOrgId},()=>render())
-      .on("postgres_changes",{event:"*",schema:"public",table:"notifications",filter:"organization_id=eq."+liveOrgId},()=>render())
-      .subscribe(channelStatus=>{
-        if(channelStatus==="SUBSCRIBED")statusLine.textContent+=" • به‌روزرسانی زنده فعال";
-        else if(channelStatus==="CHANNEL_ERROR"||channelStatus==="TIMED_OUT")statusLine.textContent+=" • اتصال زنده برقرار نشد؛ تازه‌سازی دستی در دسترس است.";
-      });
-  }
-  overlay._ticker=setInterval(()=>{
-    overlay.querySelectorAll(".mission-hub-card[data-deadline]").forEach(card=>{
-      const timer=card.querySelector(".mission-hub-timer");
-      if(timer)timer.textContent=missionHubRemaining(new Date(card.dataset.deadline));
-      const fill=card.querySelector(".mission-hub-fill");
-      const start=card.dataset.start?new Date(card.dataset.start):null;
-      const total=Number(card.dataset.total||0);
-      if(fill&&start&&total>0)fill.style.width=Math.max(0,Math.min(100,(new Date(card.dataset.deadline).getTime()-Date.now())/total*100))+"%";
-    });
-  },1000);
-}
-
 function showRootChoices() {
-  const grid = $("root-grid");
-  const roots = rootModules();
-  const lockedRoots = state.accessProfile === "taj_operator"
+  const grid=$("root-grid");
+  const roots=rootModules();
+  const lockedRoots=state.accessProfile==="taj_operator"
     ? ["alfa","growth","smart"].map((key,index)=>({module_key:key,title:({alfa:"ALFA",growth:"GROWTH",smart:"SMART"})[key],is_enabled:true,sort_order:index+2}))
     : [];
-  const displayRoots = [...roots,...lockedRoots].sort((a,b)=>a.sort_order-b.sort_order);
+  const displayRoots=[...roots,...lockedRoots].sort((a,b)=>a.sort_order-b.sort_order);
   grid.replaceChildren();
-  grid.className = "root-grid orbit-root-grid orbit-level orbit-root-level";
-  grid.style.minHeight = "min(78dvh, 760px)";
-  const center = make("div","orbit-center orbit-center-label","ALFA DRAGON");
-  grid.append(center);
-  const positions = orbitCoordinates(displayRoots.length);
-  displayRoots.forEach((root,i)=>{
-    const locked = state.accessProfile === "taj_operator" && root.module_key !== "taj";
-    const button = makeModuleCircle(root,true);
-    button.dataset.moduleKey = root.module_key;
-    if (locked) {
-      button.disabled = true;
-      button.classList.add("module-orbit-locked");
-      button.append(make("span","orbit-lock-mark","🔒"));
-      button.setAttribute("aria-label",root.title+" — دسترسی قفل است");
-    } else {
-      button.addEventListener("click",()=>moveSelectedToCenter(button,()=>renderModules(root)));
-    }
-    grid.append(button);
-    animateOrbitIn(button,positions[i].x,positions[i].y,i*65);
-  });
-  const missionAction=make("button","dashboard-action-circle dashboard-action-missions","◎");
-  missionAction.type="button";missionAction.setAttribute("aria-label","مرکز مأموریت‌ها");
-  missionAction.append(make("small","","مأموریت‌ها"));
-  missionAction.addEventListener("click",()=>openMissionHub("missions"));
-  missionAction.style.left="17%";missionAction.style.top="18%";
-  const alertAction=make("button","dashboard-action-circle dashboard-action-alerts","🔔");
-  alertAction.type="button";alertAction.setAttribute("aria-label","مرکز اعلان‌ها");
-  alertAction.append(make("small","","اعلان‌ها"));
-  alertAction.addEventListener("click",()=>openMissionHub("alerts"));
-  alertAction.style.left="83%";alertAction.style.top="18%";
-  grid.append(missionAction,alertAction);
-  const back = make("button","ghost orbit-nav-back","بازگشت");
-  back.type = "button";
-  back.addEventListener("click",renderRoots);
-  grid.append(back);
-}
+  grid.className="root-grid dashboard-card-grid dashboard-root-cards";
+  grid.style.removeProperty("min-height");
+  $("app-view").classList.add("dashboard-root-view");
+  $("module-panel").classList.add("hidden");
+  $("module-panel").classList.remove("has-module-backdrop");
+  $("module-panel").removeAttribute("data-module-key");
+  grid.classList.remove("hidden");
+  document.querySelector(".command-dock")?.classList.add("hidden");
 
+  const heading=make("div","dashboard-grid-heading");
+  heading.append(make("span","eyebrow","ALFA DRAGON • EXECUTIVE WORKSPACE"),make("h2","","فضاهای کاری"),make("p","muted","یک مسیر واحد برای اجرا، سوابق، مأموریت‌ها و تحلیل."));
+  grid.append(heading);
+
+  displayRoots.forEach(root=>{
+    const locked=state.accessProfile==="taj_operator"&&root.module_key!=="taj";
+    const card=moduleDashboardCard(root,"root");
+    if(locked){
+      card.disabled=true;
+      card.classList.add("dashboard-card-locked");
+      card.append(make("span","dashboard-lock-label","🔒 دسترسی محدود"));
+    }else{
+      card.addEventListener("click",()=>renderModules(root));
+    }
+    grid.append(card);
+  });
+
+  const actions=make("div","dashboard-quick-actions");
+  const missions=make("button","dashboard-quick-card","◎");
+  missions.type="button";
+  missions.append(make("b","","مرکز مأموریت‌ها"),make("small","","برنامه‌ها، پیگیری‌ها و موعدها"));
+  missions.addEventListener("click",()=>openMissionHub("missions"));
+  const alerts=make("button","dashboard-quick-card","🔔");
+  alerts.type="button";
+  alerts.append(make("b","","مرکز اعلان‌ها"),make("small","","هشدارها و یادآورها"));
+  alerts.addEventListener("click",()=>openMissionHub("alerts"));
+  actions.append(missions,alerts);
+  grid.append(actions);
+}
 function renderModules(module) {
-  if (state.accessProfile === "taj_operator" && module.module_key !== "taj" && !module.module_key.startsWith("taj.")) {
+  if(state.accessProfile==="taj_operator"&&module.module_key!=="taj"&&!module.module_key.startsWith("taj.")){
     showMessage("دسترسی این ماژول برای حساب فعلی مجاز نیست.");
     return;
   }
   state.requestId++;
-  const grid = $("root-grid");
-  const children = state.modules.filter(m=>m.parent_key===module.module_key&&m.is_enabled).sort((a,b)=>a.sort_order-b.sort_order);
-  if (!children.length) { openModule(module); return; }
-  $("module-panel").classList.add("hidden");
-  $("app-view").classList.remove("dashboard-root-view");
-  $("module-panel").dataset.moduleKey = module.module_key;
-  grid.className = "root-grid orbit-root-grid orbit-level orbit-child-level orbit-selected-module-view";
-  grid.style.minHeight = "min(78dvh, 760px)";
+  const children=state.modules.filter(item=>item.parent_key===module.module_key&&item.is_enabled).sort((a,b)=>a.sort_order-b.sort_order);
+  if(!children.length){openModule(module);return;}
+
+  const grid=$("root-grid");
   grid.replaceChildren();
-
-  // Keep the four root modules visible as small, blurred satellites while the
-  // selected module remains central. This preserves the user's place in the
-  // dashboard instead of replacing the root navigation with a separate menu.
-  const accessibleRoots = rootModules();
-  const lockedRoots = state.accessProfile === "taj_operator"
-    ? ["alfa","growth","smart"].map((key,index)=>({module_key:key,title:({alfa:"ALFA",growth:"GROWTH",smart:"SMART"})[key],is_enabled:true,sort_order:index+2}))
-    : [];
-  const roots = [...accessibleRoots,...lockedRoots].sort((a,b)=>a.sort_order-b.sort_order);
-  const rootPositions = [{x:10,y:15},{x:90,y:15},{x:90,y:85},{x:10,y:85}];
-  roots.filter(root=>root.module_key!==module.module_key).forEach((root,i)=>{
-    const locked = state.accessProfile === "taj_operator" && root.module_key !== "taj";
-    const satellite=makeModuleCircle(root,true);
-    satellite.classList.add("root-context-satellite");
-    satellite.setAttribute("aria-label",locked ? root.title+" — دسترسی قفل است" : root.title+" — رفتن به ماژول");
-    if (locked) {
-      satellite.disabled=true;
-      satellite.classList.add("module-orbit-locked");
-      satellite.append(make("span","orbit-lock-mark","🔒"));
-    } else {
-      satellite.addEventListener("click",()=>renderModules(root));
-    }
-    grid.append(satellite);
-    const pos=rootPositions[i%rootPositions.length];
-    satellite.style.setProperty("--orbit-x",pos.x+"%");
-    satellite.style.setProperty("--orbit-y",pos.y+"%");
-    satellite.style.position="absolute";
-    satellite.style.left=pos.x+"%";
-    satellite.style.top=pos.y+"%";
-    satellite.style.transform="translate(-50%,-50%) scale(.72)";
-    satellite.style.opacity=".24";
-    satellite.style.animation="none";
-  });
-
-  const center = makeModuleCircle(module,true);
-  center.classList.remove("root-orbit");
-  center.classList.add("orbit-center-node");
-  center.disabled = true;
-  Object.assign(center.style,{
-    position:"absolute",left:"50%",top:"50%",transform:"translate(-50%,-50%)",
-    width:"clamp(104px,18vw,148px)",height:"clamp(104px,18vw,148px)",
-    opacity:"1",animation:"none",zIndex:"5",pointerEvents:"none"
-  });
-  grid.append(center);
-
-  // Position every child explicitly in the selected module's own orbit.
-  // Do not rely on the legacy root-orbit animation/transform cascade here:
-  // it could override the coordinates on narrow Android viewports.
-  const radiusX = children.length > 7 ? 42 : children.length > 4 ? 39 : 36;
-  const radiusY = children.length > 7 ? 38 : children.length > 4 ? 36 : 34;
-  children.forEach((child,i)=>{
-    const angle=-Math.PI/2+(Math.PI*2*i/children.length);
-    const x=50+radiusX*Math.cos(angle), y=50+radiusY*Math.sin(angle);
-    const button = makeModuleCircle(child,false);
-    button.dataset.moduleKey = child.module_key;
-    if(children.length>4){button.style.width="clamp(68px,18vw,92px)";button.style.height="clamp(68px,18vw,92px)";}
-    Object.assign(button.style,{
-      position:"absolute",left:x+"%",top:y+"%",
-      transform:"translate(-50%,-50%)",opacity:"1",
-      animation:"none",zIndex:"3"
-    });
-    button.style.setProperty("--orbit-x",x+"%");
-    button.style.setProperty("--orbit-y",y+"%");
-    button.addEventListener("click",()=>{
-      const hasChildren = state.modules.some(m=>m.parent_key===child.module_key&&m.is_enabled);
-      if (hasChildren) moveSelectedToCenter(button,()=>renderModules(child)); else openModule(child);
-    });
-    grid.append(button);
-  });
-  const back = make("button","ghost orbit-nav-back","← بازگشت یک مرحله");
-  back.type = "button";
-  back.addEventListener("click",()=>{
-    if (module.parent_key) {
-      const parent = state.modules.find(m=>m.module_key===module.parent_key);
-      if (parent) renderModules(parent);
-    } else showRootChoices();
-  });
-  grid.append(back);
+  grid.className="root-grid dashboard-card-grid dashboard-child-cards";
+  grid.style.removeProperty("min-height");
   grid.classList.remove("hidden");
+  $("module-panel").classList.add("hidden");
+  $("app-view").classList.add("dashboard-root-view");
   document.querySelector(".command-dock")?.classList.add("hidden");
-  grid.scrollIntoView({behavior:"smooth",block:"center"});
+
+  const heading=make("div","dashboard-grid-heading dashboard-child-heading");
+  const back=make("button","ghost dashboard-level-back","← بازگشت به ماژول‌ها");
+  back.type="button";
+  back.addEventListener("click",showRootChoices);
+  heading.append(back,make("span","eyebrow",(module.module_key||"").toUpperCase()),make("h2","",module.title||module.module_key),make("p","muted","زیرماژول موردنظر را انتخاب کن؛ سوابق و عملیات در پنل همان بخش باز می‌شوند."));
+  grid.append(heading);
+
+  children.forEach(child=>{
+    const card=moduleDashboardCard(child,"child");
+    card.addEventListener("click",()=>{
+      const nested=state.modules.some(item=>item.parent_key===child.module_key&&item.is_enabled);
+      if(nested)renderModules(child);else openModule(child);
+    });
+    grid.append(card);
+  });
+
+  const actions=make("div","dashboard-quick-actions");
+  const missions=make("button","dashboard-quick-card","◎");
+  missions.type="button";
+  missions.append(make("b","","مرکز مأموریت‌ها"),make("small","","پیگیری‌های مرتبط و موعدها"));
+  missions.addEventListener("click",()=>openMissionHub("missions"));
+  const alerts=make("button","dashboard-quick-card","🔔");
+  alerts.type="button";
+  alerts.append(make("b","","مرکز اعلان‌ها"),make("small","","هشدارهای عملیاتی"));
+  alerts.addEventListener("click",()=>openMissionHub("alerts"));
+  actions.append(missions,alerts);
+  grid.append(actions);
 }
 function createOperationalEditor(card,module,tableName,row,allResults){
   const config=OPERATIONAL_FORMS[tableName];if(!config||!row?.id)return;
