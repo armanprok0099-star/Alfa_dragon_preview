@@ -1659,3 +1659,20 @@ h1 em{color:var(--champagne)}
   .taj-report-range{width:100%}
   .taj-report-range-button{flex:1;padding:7px 5px}
 }
+
+
+/* Compact live metric comparison and activity timeline in every module cockpit */
+.domain-cockpit-visuals,.domain-cockpit-activity{margin:9px 0;border:1px solid #87959455;border-radius:14px;background:linear-gradient(145deg,#141c1e,#0b1112);overflow:hidden}
+.domain-cockpit-visuals>summary,.domain-cockpit-activity>summary{list-style:none;cursor:pointer;padding:11px 13px;color:#dce7df;font-size:11px;font-weight:700}
+.domain-cockpit-visuals>summary::-webkit-details-marker,.domain-cockpit-activity>summary::-webkit-details-marker{display:none}
+.domain-cockpit-visuals>summary::after,.domain-cockpit-activity>summary::after{content:"＋";float:left;color:#9dffcf}
+.domain-cockpit-visuals[open]>summary::after,.domain-cockpit-activity[open]>summary::after{content:"−"}
+.domain-cockpit-visual-row{display:grid;grid-template-columns:minmax(90px,150px) minmax(50px,1fr) auto;align-items:center;gap:8px;margin:9px 13px}
+.domain-cockpit-visual-row>span{font-size:10px;color:#b8c5bf;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.domain-cockpit-visual-row>b{font-size:10px;color:#edf2ed;min-width:24px;text-align:left}
+.domain-cockpit-visual-track{height:7px;border-radius:99px;background:#273331;overflow:hidden}
+.domain-cockpit-visual-track i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#81998c,#9dffcf,#d8c18c)}
+.domain-cockpit-event{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;margin:7px 11px;padding:9px;border-radius:10px;background:#101718;border:1px solid #9aa8a31c}
+.domain-cockpit-event b{font-size:10px;color:#e4ece6}
+.domain-cockpit-event span{font-size:9px;color:#9dffcf}
+.domain-cockpit-event small{grid-column:1/-1;color:#85938c;font-size:9px}
