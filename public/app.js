@@ -4,6 +4,7 @@ const SUPABASE_URL = "https://lfzpyxfpktkpoemsivyj.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Fp0EjfWghuJWp9S_kbBrIA_czJOMBHZ";
 const API_FUNCTION = "alfa-dragon-api";
 const EXPECTED_ROOTS = ["taj", "alfa", "growth", "smart"];
+const REGISTRY_CACHE_KEY = "alfa-dragon-registry-2026-12-20-r1";
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
 });
@@ -215,8 +216,8 @@ async function runQuickCommand(raw) {
       return;
     }
     if (action === "refresh") {
-      await loadDashboard();
-      result.textContent = "ساختار داشبورد و دسترسی‌ها دوباره از Supabase خوانده شد.";
+      await loadDashboard({ forceRefresh: true });
+      result.textContent = "ساختار نسخه به‌صورت دستی بازخوانی و در حافظهٔ محلی ذخیره شد.";
       return;
     }
     if (action === "crm" || action === "history" || action === "newvisit") {
@@ -2693,33 +2694,46 @@ async function openModule(module) {
   else showMessage("");
 }
 
-async function loadDashboard() {
+async function loadDashboard({forceRefresh=false} = {}) {
   setConnection("در حال بررسی نشست و ساختار");
   showMessage("");
-  const result = await api({ action: "bootstrap" });
-  if (!Array.isArray(result.modules) || !Array.isArray(result.workflows)) {
-    throw new Error("پاسخ bootstrap ناقص است.");
+  let result=null;
+  if(!forceRefresh){
+    try{
+      const cached=localStorage.getItem(REGISTRY_CACHE_KEY);
+      if(cached){
+        const parsed=JSON.parse(cached);
+        if(parsed.version===REGISTRY_CACHE_KEY && Array.isArray(parsed.payload?.modules) && Array.isArray(parsed.payload?.workflows)) result=parsed.payload;
+      }
+    }catch(error){ try{localStorage.removeItem(REGISTRY_CACHE_KEY);}catch{} }
   }
-  state.bootstrap = result;
-  state.modules = result.modules.filter(m => m.is_enabled);
-  state.workflows = result.workflows.filter(w => w.is_enabled);
-  const roots = rootModules().map(m => m.module_key);
-  const expectedVisibleRoots = state.accessProfile === "taj_operator" ? ["taj"] : EXPECTED_ROOTS;
-  const validRoots = roots.length === expectedVisibleRoots.length && expectedVisibleRoots.every(k => roots.includes(k));
-  if (!validRoots) throw new Error("ساختار ریشه با چهار ماژول TAJ، ALFA، GROWTH و SMART تطبیق ندارد.");
+  if(!result){
+    result=await api({action:"bootstrap"});
+    if(!Array.isArray(result.modules)||!Array.isArray(result.workflows)) throw new Error("پاسخ bootstrap ناقص است.");
+    try{localStorage.setItem(REGISTRY_CACHE_KEY,JSON.stringify({version:REGISTRY_CACHE_KEY,cached_at:new Date().toISOString(),payload:result}));}
+    catch(error){console.warn("ذخیرهٔ ساختار در حافظهٔ محلی ناموفق بود:",error);}
+  }
+  if(!Array.isArray(result.modules)||!Array.isArray(result.workflows)) throw new Error("نسخهٔ ذخیره‌شدهٔ ساختار داشبورد معتبر نیست.");
+  state.bootstrap=result;
+  state.modules=result.modules.filter(m=>m.is_enabled);
+  state.workflows=result.workflows.filter(w=>w.is_enabled);
+  const roots=rootModules().map(m=>m.module_key);
+  const expectedVisibleRoots=state.accessProfile==="taj_operator"?["taj"]:EXPECTED_ROOTS;
+  const validRoots=roots.length===expectedVisibleRoots.length&&expectedVisibleRoots.every(k=>roots.includes(k));
+  if(!validRoots) throw new Error("ساختار ریشه با چهار ماژول TAJ، ALFA، GROWTH و SMART تطبیق ندارد.");
   renderRoots();
   registerCurrentDeviceForActiveOrganizations().catch(()=>{});
-  const checks = result.table_checks || [];
-  const knownStatuses = new Set(["ok", "empty", "rls_filtered", "rls_filtered_empty", "empty_or_rls_filtered"]);
-  const tableErrors = checks.filter(t => !knownStatuses.has(t.status));
-  const emptyCount = checks.filter(t => t.status === "empty" || t.status === "empty_or_rls_filtered").length;
-  const rlsLimitedCount = checks.filter(t => t.status === "rls_filtered" || t.status === "rls_filtered_empty").length;
-  if (result.ready === true && tableErrors.length === 0) {
-    setConnection("Bootstrap و بررسی جداول موفق", true);
-    showMessage("ساختار معتبر است. جداول خالی یا بدون ردیف قابل‌مشاهده برای این حساب: " + emptyCount + ". بررسی فقط در محدوده دسترسی کاربر انجام شد.");
-  } else {
-    setConnection("اتصال برقرار؛ ساختار/دسترسی ناقص", false);
-    showMessage("Bootstrap دریافت شد، اما " + (result.validation_errors || []).length + " خطای اعتبارسنجی و " + tableErrors.length + " خطای واقعی جدول وجود دارد. وضعیت هر جدول جداگانه مشخص شده است.");
+  const checks=result.table_checks||[];
+  const knownStatuses=new Set(["ok","empty","rls_filtered","rls_filtered_empty","empty_or_rls_filtered"]);
+  const tableErrors=checks.filter(t=>!knownStatuses.has(t.status));
+  const emptyCount=checks.filter(t=>t.status==="empty"||t.status==="empty_or_rls_filtered").length;
+  const rlsLimitedCount=checks.filter(t=>t.status==="rls_filtered"||t.status==="rls_filtered_empty").length;
+  if(result.ready===true&&tableErrors.length===0){
+    setConnection("ساختار نسخه از حافظهٔ محلی",true);
+    showMessage("ساختار و گردش‌کار این نسخه از حافظهٔ محلی بارگذاری شد؛ سوابق عملیاتی هنگام ورود به هر پنل با نشست کاربر خوانده می‌شوند. وضعیت اولیهٔ جدول‌ها: خالی "+emptyCount+" • محدود به RLS "+rlsLimitedCount+".");
+  }else{
+    setConnection("ساختار محلی؛ وضعیت اولیه ناقص",false);
+    showMessage("ساختار نسخه بارگذاری شد، اما بررسی اولیهٔ جدول‌ها "+tableErrors.length+" خطا داشته است. سوابق عملیاتی همچنان با نشست کاربر و RLS خوانده می‌شوند.");
   }
 }
 
