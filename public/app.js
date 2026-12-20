@@ -2935,13 +2935,13 @@ async function loadDashboard() {
   renderRoots();
   registerCurrentDeviceForActiveOrganizations().catch(()=>{});
   const checks = result.table_checks || [];
-  const knownStatuses = new Set(["ok", "empty", "rls_filtered", "rls_filtered_empty"]);
+  const knownStatuses = new Set(["ok", "empty", "rls_filtered", "rls_filtered_empty", "empty_or_rls_filtered"]);
   const tableErrors = checks.filter(t => !knownStatuses.has(t.status));
-  const emptyCount = checks.filter(t => t.status === "empty").length;
+  const emptyCount = checks.filter(t => t.status === "empty" || t.status === "empty_or_rls_filtered").length;
   const rlsLimitedCount = checks.filter(t => t.status === "rls_filtered" || t.status === "rls_filtered_empty").length;
   if (result.ready === true && tableErrors.length === 0) {
     setConnection("Bootstrap و بررسی جداول موفق", true);
-    showMessage("ساختار معتبر است. جداول خالی: " + emptyCount + " • جداول دارای محدودیت نمای RLS: " + rlsLimitedCount + ". خالی بودن از خطای دسترسی تفکیک شده است.");
+    showMessage("ساختار معتبر است. جداول خالی یا بدون ردیف قابل‌مشاهده برای این حساب: " + emptyCount + ". بررسی فقط در محدوده دسترسی کاربر انجام شد.");
   } else {
     setConnection("اتصال برقرار؛ ساختار/دسترسی ناقص", false);
     showMessage("Bootstrap دریافت شد، اما " + (result.validation_errors || []).length + " خطای اعتبارسنجی و " + tableErrors.length + " خطای واقعی جدول وجود دارد. وضعیت هر جدول جداگانه مشخص شده است.");
