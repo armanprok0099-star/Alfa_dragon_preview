@@ -1676,3 +1676,72 @@ h1 em{color:var(--champagne)}
 .domain-cockpit-event b{font-size:10px;color:#e4ece6}
 .domain-cockpit-event span{font-size:9px;color:#9dffcf}
 .domain-cockpit-event small{grid-column:1/-1;color:#85938c;font-size:9px}
+
+
+/* Visual-reference refinement — December 2026 */
+:root{
+  --ad-mint:#9dffcf;
+  --ad-silver:#c7d0d2;
+  --ad-champagne:#d8c18c;
+  --ad-graphite:#111719;
+}
+.root-grid .root-card,.root-grid .dashboard-module-card{
+  position:relative;isolation:isolate;overflow:hidden;
+  border:1px solid transparent;
+  background:linear-gradient(145deg,#202a2b 0%,#111819 72%) padding-box,
+    linear-gradient(125deg,#aebdc0 0%,#d8c18c 43%,#9dffcf 76%,#7d9295 100%) border-box;
+  box-shadow:0 12px 30px #0008,inset 0 1px #ffffff18;
+  transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease;
+}
+.root-grid .root-card::before,.root-grid .dashboard-module-card::before{
+  content:"";position:absolute;inset:auto -25% -70% 22%;height:130%;
+  background:radial-gradient(ellipse,#9dffcf1a,transparent 65%);z-index:-1;pointer-events:none;
+}
+.root-grid .root-card:hover,.root-grid .dashboard-module-card:hover{
+  transform:translateY(-3px);box-shadow:0 18px 38px #000a,0 0 24px #9dffcf12,inset 0 1px #ffffff22;
+}
+.root-grid .root-card .code,.root-grid .dashboard-module-card .code{color:var(--ad-champagne)}
+.module-panel,.workflow-box,.module-card{
+  border-color:#aab8b844;
+  background:linear-gradient(145deg,#192123f2,#0e1416f5);
+  box-shadow:0 12px 28px #0006,inset 0 1px #ffffff0b;
+}
+.module-card{border-radius:12px;min-height:96px;transition:border-color .18s ease,transform .18s ease}
+.module-card:hover{border-color:var(--ad-mint);transform:translateY(-2px)}
+.workflow-box{border-radius:14px}
+.workflow-box h3{color:#eaf1ec}
+:is(.crm-customer-card,.customer-profile-card,.taj-customer-card,.customer-card){
+  border:1px solid transparent;
+  background:linear-gradient(145deg,#1b2425,#101617) padding-box,
+    linear-gradient(120deg,#aab8bd,#d8c18c,#9dffcf) border-box;
+  box-shadow:0 8px 22px #0006,inset 0 1px #ffffff0d;
+}
+:is(.crm-customer-card,.customer-profile-card,.taj-customer-card,.customer-card) :is(button,a){
+  touch-action:manipulation;
+}
+:is(.crm-customer-card,.customer-profile-card,.taj-customer-card,.customer-card) :focus-visible,
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:2px solid var(--ad-mint);outline-offset:2px;
+}
+:is(.crm-history-panel,.crm-area-panel,.crm-record-history,.workflow-history){
+  border-radius:14px;overflow:hidden;
+}
+:is(.crm-history-panel,.crm-record-history,.workflow-history)>summary{
+  cursor:pointer;list-style:none;
+}
+:is(.crm-history-panel,.crm-record-history,.workflow-history)>summary::-webkit-details-marker{display:none}
+:is(.crm-history-panel,.crm-record-history,.workflow-history)>summary::after{content:"＋";float:left;color:var(--ad-mint)}
+:is(.crm-history-panel,.crm-record-history,.workflow-history)[open]>summary::after{content:"−"}
+@media(max-width:720px){
+  .root-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .root-grid .root-card,.root-grid .dashboard-module-card{min-height:138px;padding:14px}
+  .module-panel{padding:14px}
+  .panel-head,.welcome-row{align-items:flex-start;flex-wrap:wrap}
+}
+@media(max-width:390px){
+  .root-grid{gap:8px}
+  .root-grid .root-card,.root-grid .dashboard-module-card{min-height:124px;padding:11px}
+}
+@media(prefers-reduced-motion:reduce){
+  .root-grid .root-card,.root-grid .dashboard-module-card,.module-card{transition:none}
+}
