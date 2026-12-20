@@ -2248,7 +2248,7 @@ function renderTajReportsWorkspace(content,module,workflow,results){
     const cutoff=activeRange==="all"?null:new Date(now.getTime()-Number(activeRange)*86400000);
     const cafeAllowed=cafe=>!activeTerritory||cafe?.territory_id===activeTerritory;
     const inRange=value=>{const d=toDate(value);return !!d&&(!cutoff||d>=cutoff);};
-    const scopedVisits=visits.filter(v=>inRange(v.created_at)&&cafeAllowed(cafeMap.get(v.cafe_id)||{territory_id:v.territory_id}));
+    const scopedVisits=visits.filter(v=>inRange(v.created_at)&&cafeAllowed({territory_id:v.territory_id||cafeMap.get(v.cafe_id)?.territory_id}));
     const scopedInvoices=invoices.filter(v=>inRange(v.issue_date||v.created_at)&&cafeAllowed(cafeMap.get(v.cafe_id)));
     const scopedFollowups=followups.filter(v=>inRange(v.created_at||v.due_at)&&cafeAllowed(cafeMap.get(v.cafe_id)));
     const openFollowups=scopedFollowups.filter(v=>!["completed","cancelled","closed"].includes(String(v.status||"").toLowerCase()));
@@ -2320,6 +2320,36 @@ function renderOperationalCockpit(content,module,workflow,results){
     metricGrid.append(card);
   });
   section.append(metricGrid);
+  const metricValues=cfg.metrics.map(([table,label])=>{
+    const item=results.find(x=>x.table===table);
+    const count=item&&!item.result.error?(item.result.total_count??item.result.rows?.length??0):null;
+    return {table,label,count,error:!!item?.result.error};
+  });
+  const metricDetails=make("details","domain-cockpit-visuals");
+  metricDetails.append(make("summary","","مقایسه شاخص‌های واقعی"));
+  const validMetrics=metricValues.filter(x=>x.count!==null);
+  const maxMetric=Math.max(1,...validMetrics.map(x=>x.count));
+  validMetrics.forEach(item=>{
+    const row=make("div","domain-cockpit-visual-row");
+    row.append(make("span","",item.label),make("div","domain-cockpit-visual-track"));
+    const fill=make("i","");fill.style.width=(item.count/maxMetric*100)+"%";
+    row.querySelector(".domain-cockpit-visual-track").append(fill);
+    row.append(make("b","",new Intl.NumberFormat("fa-IR").format(item.count)));
+    metricDetails.append(row);
+  });
+  if(!validMetrics.length)metricDetails.append(make("p","empty-state","شاخص قابل‌محاسبه در منابع مجاز وجود ندارد."));
+  section.append(metricDetails);
+  const events=(rows.operation_events||[]).slice().sort((a,b)=>String(b.occurred_at||"").localeCompare(String(a.occurred_at||""))).slice(0,8);
+  const activityDetails=make("details","domain-cockpit-activity");
+  activityDetails.append(make("summary","","آخرین رویدادهای ثبت‌شده"));
+  if(events.length){
+    events.forEach(event=>{
+      const item=make("article","domain-cockpit-event");
+      item.append(make("b","",event.event_type||event.stage_key||"رویداد عملیاتی"),make("span","",event.result_status||"ثبت‌شده"),make("small","",String(event.module_key||module.module_key)+" • "+formatPersianDate(event.occurred_at,true)));
+      activityDetails.append(item);
+    });
+  }else activityDetails.append(make("p","empty-state","رویداد عملیاتی قابل‌مشاهده‌ای در این بازه وجود ندارد."));
+  section.append(activityDetails);
   const stages=make("div","domain-cockpit-stages");
   stages.append(make("h4","","مسیر اجرای تخصصی"));
   const list=make("ol","domain-cockpit-stage-list");
